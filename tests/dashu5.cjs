@@ -19,6 +19,12 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         const q=ParkRoute.plan(from.x,from.z,i),s=S.stations[i];
         if(!q||Math.hypot(q.at(-1)[0]-s.x,q.at(-1)[1]-s.z)>.6)bad.push(i);
       }
+      const shuttleBad=[],rideBad=[];
+      for(let i=0;i<S.stations.length;i++){
+        const st=S.stations[i],h=Waypoint.shuttleStop(st);
+        if(!h||Math.hypot(h.x-st.x,h.z-st.z)>128)shuttleBad.push(i);
+        if(!ParkRoute.rideTo(from.x,from.z,[st.x,st.z],i))rideBad.push(i);
+      }
       let ntree=0,canopy=0,ferns=0;
       for(const o of World.field.scene.children){if(o.name==='乔木')ntree+=o.count;if(o.name==='林冠')canopy+=o.count;if(o.name==='林下蕨丛')ferns+=o.count;}
       const c=World.cam;Object.assign(c,{x:from.x,z:from.z,y:1.62+S.floor(from.x,from.z)});
@@ -33,7 +39,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         range:[Math.min(...S.stations.map(s=>s.H)),Math.max(...S.stations.map(s=>s.H))],
         names:S.stations.slice(12,20).map(s=>s.name),bad,ntree,canopy,ferns,
         route:+S.roadMetres.toFixed(0),bounds:[S.westEdge,S.bank(0),S.north,S.limit],tower:S.tower.x+','+S.tower.z,
-        walked:{steps,stalled,stopped:steps>=q.length-1}};
+        walked:{steps,stalled,stopped:steps>=q.length-1},shuttleBad,rideBad};
     });
     assert.deepEqual(errors,[]);
     assert.equal(data.n,44);assert.equal(data.peak,213);assert.equal(data.floorPeak,213);
@@ -41,6 +47,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.deepEqual(data.range,[29.4,213]);assert.deepEqual(data.bad,[]);assert.equal(data.route,3059);
     assert.ok(data.ntree>=20000&&data.canopy>=80000&&data.ferns>=4000,'forest density');
     assert.ok(data.walked.steps>30&&data.walked.stalled===0,'walk '+JSON.stringify(data.walked));
+    assert.deepEqual(data.shuttleBad,[],'shuttle stops');assert.deepEqual(data.rideBad,[],'bike routes');
     for(const s of data.out){assert.ok(s.w&&s.zone!=null&&s.c&&Math.abs(s.f-s.H)<.15);assert.ok(s.t<2);}
     for(let i=0;i<44;i++)assert.ok(data.out[i].zone===i,i);
     assert.ok(data.tower);assert.ok(data.bounds[1]-data.bounds[0]===3880);
