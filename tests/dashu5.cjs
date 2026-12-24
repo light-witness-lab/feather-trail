@@ -43,7 +43,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.ok(data.walked.steps>30&&data.walked.stalled===0,'walk '+JSON.stringify(data.walked));
     for(const s of data.out){assert.ok(s.w&&s.zone!=null&&s.c&&Math.abs(s.f-s.H)<.15);assert.ok(s.t<2);}
     for(let i=0;i<44;i++)assert.ok(data.out[i].zone===i,i);
-    assert.ok(data.tower);assert.ok(data.bounds[1]-data.bounds[0]===3300);
+    assert.ok(data.tower);assert.ok(data.bounds[1]-data.bounds[0]===3880);
     await page.evaluate(()=>document.getElementById('minimap').click());
     await page.waitForSelector('#walkMap',{timeout:5000});
     assert.ok(await page.locator('#walkChart').isVisible());

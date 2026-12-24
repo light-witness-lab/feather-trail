@@ -35,11 +35,16 @@ const Dashu5=(()=>{
     '大蜀山电视塔':'塔立在主峰南侧，环廊外沿能看见整片森林和城市的屋顶。'
   };
   const ascentNames=new Set(['北山口','南坡花谷','西峰云台','大蜀山电视塔','西岭远眺','登山石阶']);
+  // Entrance cameras and gate headings follow the actual first segment of
+  // the trail network, not the straight line to the summit. North and west
+  // approaches bend around the hill; south joins the avenue first.
+  const gateYaw={22:-Math.PI/4,23:-Math.PI/2,24:2.6770152447639575};
   for(const s of stations){
     s.day=note[s.name]||('在'+s.name+'附近慢走，留意林缘和水岸的鸟群。');
     s.night='夜色里沿路慢走，林间有鸮鸣，水边也能听到夜鸟。';
     if(ascentNames.has(s.name))s.ascent=s.name==='登山石阶'?'登山石阶':'登山步道';
   }
+  for(const i in gateYaw)stations[i].yaw=gateYaw[i];
   const rawRoads=D.roads.map(r=>({...r,points:r.pts}));
   const ring0=rawRoads.find(r=>r.kind==='ring');
   // ParkRoute grows its main graph by walking out from node zero; the ring
@@ -69,6 +74,7 @@ const Dashu5=(()=>{
   // moving it away from its target coordinate. Lake beds sit below the water.
   function ground(x,z){
     let h=elevation(x,z);
+    if(base.summitDeck(x,z,2.4))h=peak;
     for(const l of lakeData){
       if(abs(x-l.x)>140||abs(z-l.z)>140)continue;
       const r=radius(l,x,z);
@@ -77,6 +83,14 @@ const Dashu5=(()=>{
         h+=(target-h)*smooth((1.25-r)/.14)*smooth((1.25-r)/.10);
       }
     }
+    if(court(x,z)){
+      const [u,q]=campus(x,z);
+      h=KaifuPark.grade(u,q,h);
+      const lift=smooth((440-q)/88)*smooth((242-abs(u))/104)*smooth((q+42)/32);
+      h+=templeLift*lift;
+    }
+    if(WestPark.near(x-wx,z-wz))h=WestPark.grade(x-wx,z-wz,h-westLift)+westLift;
+    h=Foothills.grade(x-zooDx,z-zooDz,h-zooLift)+zooLift;
     for(const s of stations){
       if(abs(x-s.x)>9||abs(z-s.z)>9)continue;
       const d=hypot(x-s.x,z-s.z);
@@ -85,22 +99,37 @@ const Dashu5=(()=>{
     return h;
   }
   const naturalGround=ground;
-  function floor(x,z){return ground(x,z);}
+  function floor(x,z){if(WestPark.near(x-wx,z-wz)){const y=WestPark.floor(x-wx,z-wz);if(y!==undefined)return y+westLift;}return ground(x,z);}
   function walkable(x,z){
     if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
     if(basin(x,z,1.012))return false;
+    if(court(x,z)&&KaifuPark.blocked(...campus(x,z)))return false;
+    if(WestPark.near(x-wx,z-wz)&&WestPark.blocked(x-wx,z-wz))return false;
+    if(Foothills.blocked(x-zooDx,z-zooDz))return false;
     if(hypot(x-tower.x,z-tower.z)<tower.stairOut+1.7)return false;
     return true;
   }
-  const board=()=>false;
+  // 4.0 开福寺 local frame, moved to the 5.0 target gate. The old local
+  // q axis points uphill: q=-20 is the target 山门 station, q=0 is the real gate.
+  const kGate=stations.find(s=>s.name==='开福寺山门');
+  const kSummit=stations.find(s=>s.name==='蜀山之巅');
+  const kdx=kGate.x-kSummit.x,kdz=kGate.z-kSummit.z,kl=hypot(kdx,kdz);
+  const tBx=kdx/kl,tBz=kdz/kl;
+  const bearing=Math.atan2(tBx,tBz),tca=cos(bearing),tsa=sin(bearing);
+  const tox=kGate.x-45*tBx,toz=kGate.z-45*tBz;
+  const templeLift=kGate.H-20;
+  const campus=(x,z)=>{const rx=x-tox,rz=z-toz;return [rx*tca-rz*tsa,25-(rx*tsa+rz*tca)];};
+  const axis=(u,q)=>[tox+u*tca+(25-q)*tsa,toz-u*tsa+(25-q)*tca];
+  const frontage=(along,out=58)=>[tox+tca*along+tsa*out,toz-tsa*along+tca*out];
+  const court=(x,z)=>{const c=campus(x,z);return abs(c[0])<170&&c[1]>-90&&c[1]<390;};
+  const yard=(x,z)=>court(x,z)&&KaifuPark.inside(...campus(x,z));
+  const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z))||WestPark.near(x-wx,z-wz)&&WestPark.board(x-wx,z-wz)||Foothills.board(x-zooDx,z-zooDz);
+  for(const route of KaifuPark.paths){const line=route.map(([u,q])=>axis(u,q));network.push(line);bikePaths.push(line);}
   const pierAt=()=>false;
-  const yard=()=>false;
-  const court=()=>false;
-  const campus=(x,z)=>[x,z];
-  const axis=(u,q)=>[u,q];
-  const frontage=(a,o=0)=>[a,o];
-  const bearing=0;
-  const wx=0,wz=0;
+  const wx=stations[24].x+516,wz=stations[24].z-52,westLift=stations[24].H-16.3;
+  for(const route of WestPark.paths){const pts=route.map(([x,z])=>[x+wx,z+wz]);const rd={name:'西扩步道',kind:'trail',width:2.6,points:pts};roads.push(rd);network.push(pts);bikePaths.push(pts);}
+  const zooStation=stations.find(s=>s.name==='合肥野生动物园');
+  const zooDx=zooStation.x+855,zooDz=zooStation.z-1200,zooLift=zooStation.H-37;
   const zone=(x,z)=>{
     let k=0,d=Infinity;
     for(let i=0;i<stations.length;i++){const a=(x-stations[i].x)**2+(z-stations[i].z)**2;if(a<d){d=a;k=i}}
@@ -157,7 +186,7 @@ const Dashu5=(()=>{
     return {x,z,yaw};
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
-  const big={big:true,v5:true,scale:.75,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
+  const big={big:true,v5:true,scale:.75,peak,templeLift,westLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
     ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,wx,wz,
     stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,relocateBike,cycleBay,

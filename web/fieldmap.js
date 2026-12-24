@@ -249,9 +249,9 @@ const FieldMap=(()=>{
     }
   }
   function relief(){
-    shushanScale=Shushan.big?(Shushan.v5?size/3300:size/3720):1.125;
-    shushanLeft=Shushan.big?(Shushan.v5?-1920:-1980):Shushan.westEdge-10;
-    shushanTop=Shushan.big?(Shushan.v5?-1841:-1860):-310;
+    shushanScale=Shushan.big?(Shushan.v5?size/3880:size/3720):1.125;
+    shushanLeft=Shushan.big?(Shushan.v5?-2460:-1980):Shushan.westEdge-10;
+    shushanTop=Shushan.big?(Shushan.v5?-2070:-1860):-310;
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
     if(Shushan.big)return massif(g);

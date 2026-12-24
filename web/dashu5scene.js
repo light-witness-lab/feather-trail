@@ -5,8 +5,6 @@ const Dashu5Scene=(()=>{
     const S=Shushan,{ground,stations,anchors}=S,A={};
     // 5.0 keeps the terrain, canopy and wildlife systems. The old four-site
     // built set has its own 4.0 coordinates, so it is not created here.
-    const Foothills={reserved:()=>false,build:()=>()=>{}};
-    const WestPark={near:()=>false,clear:()=>false};
     let seed=932071;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const winter=season===3,obstacles=[],occluders=[],seats=[];
@@ -91,12 +89,9 @@ const Dashu5Scene=(()=>{
       g.setIndex(ix);g.computeVertexNormals();return g;
     }
     const entries=stations.slice(22,25);
-    const onApron=(x,z)=>entries.some(st=>{
-      const dx=x-st.x,dz=z-st.z;
-      if(abs(dx)>27||abs(dz)>27)return false;
-      const d=dx*sin(st.yaw)-dz*cos(st.yaw);
-      return d> -5&&d<23&&abs(dx*cos(st.yaw)+dz*sin(st.yaw))<6.45;
-    });
+    // 5.0 draws the entrance paths right up to each gate; the old 4.0
+    // apron paving is gone, so do not punch a hole in those road ribbons.
+    const onApron=()=>false;
     const patches=[],cells=new Map();
     // Match the road to both the walk surface and the actual terrain
     // triangles, including the diagonal across each coarse grid square.
@@ -114,14 +109,14 @@ const Dashu5Scene=(()=>{
     // cells submit fine shoreline triangles. The overlap hides seams.
     {
       const p=[],uv=[],ix=[];
-      for(let i=0;i<=140;i++)for(let j=0;j<=150;j++){
-        const x=j*24-1920,z=i*24-1920,k=i*151+j;
+      for(let i=0;i<=120;i++)for(let j=0;j<=170;j++){
+        const x=j*24-2520,z=i*24-1500,k=i*171+j;
         p.push(x,ground(x,z)-5.2,z);uv.push(x/7,z/7);
-        if(i*j)ix.push(k-152,k-1,k,k-152,k,k-151);
+        if(i*j)ix.push(k-172,k-1,k,k-172,k,k-171);
       }
       mesh(geometry(p,uv,ix),terrain,'远山');
     }
-    for(let x=-1920;x<1760;x+=160)for(let z=-1760;z<1440;z+=160){
+    for(let x=-2560;x<1440;x+=160)for(let z=-1760;z<1440;z+=160){
       if(z===-1760)yield 74;
       const street=(x===0||x===160)&&z<=-1280;
       const zoo=abs(x+80-stations[36].x)<157&&abs(z+80-stations[36].z+60)<150;
@@ -532,8 +527,31 @@ const Dashu5Scene=(()=>{
     }
     const entriesByStop=new Map([22,23,24,36].map(i=>[i,[]]));
     const street=[],temple=[],gateTrees=[];
-    const templeTick=()=>{},districtTick=()=>{};
-    const ridge={dispose(){}};
+    let templeTick=()=>{},districtTick=()=>{};
+    let ridge;
+    yield 78;
+    templeTick=KaifuPark.create({T,scene,S,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees});
+    const kaifuGroup=scene.getObjectByName('开福寺 · 五进院落');
+    if(kaifuGroup)kaifuGroup.position.y=S.templeLift;
+    yield 79;
+    function district(place,yaw,build,lift=0){
+      const group=new T.Group(),localObstacles=[];
+      const [x,z]=place([0,0]);group.position.set(x,lift,z);group.rotation.y=-yaw;scene.add(group);
+      build(group,localObstacles,(a,b)=>ground(...place([a,b]))-lift);
+      for(const o of localObstacles){const [x,z]=place([o.x,o.z]);obstacles.push({x,z,r:o.r});}
+      group.updateMatrixWorld(true);return group;
+    }
+    const west=([x,z])=>[x+S.wx,z+S.wz];
+    district(west,0,(group,obs,soilY)=>{
+      const extraSeats=[];
+      WestPark.create({T,scene:group,night,season,owned,obstacles:obs,occluders,mobile,soilY,water,
+        grow:(x,z,h,r)=>grow(x+S.wx,z+S.wz,h,r),bush:(x,y,z,...a)=>bush(x+S.wx,y,z+S.wz,...a),
+        twig,extraSeats,verges:[]});
+      if(!night)for(const a of extraSeats){
+        if(a.waterside)for(const p of [a.home,a.refuge]){p[0]+=S.wx;p[2]+=S.wz;p[1]+=S.westLift;}
+        seats.push(a);
+      }
+    },S.westLift);
     // Meet the forest floor beyond the detailed terrain, below the skyline.
     box(1950,0,0,700,14,3500,0x798b79);
     const houses=[];
@@ -630,6 +648,7 @@ const Dashu5Scene=(()=>{
     // Put birds on branch tips at the field stops, never at interpolated
     // positions inside a slope. Only the two inner forest stands host owls.
     for(const [i,stop] of stations.entries()){
+      if(i===22||i===23||i===24)continue; // keep the three gate approaches clear
       const perches=[],forks=[],{x,z,yaw}=stop;
       // A trail junction can occupy both sides of an owl stop. If the
       // forward arc is full, sample the rest of the same forest clearing.
@@ -640,7 +659,7 @@ const Dashu5Scene=(()=>{
         // Frame the summit and temple from the sides. Neither view should
         // be obscured by a perch generated directly in front of the camera.
         if(i===21||(i===5&&u>x&&abs(v)<(u-x)*.92)||(i===20&&Math.abs(a-yaw)<.88))continue;
-        if(Foothills.reserved(u,v)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||
+        if(Foothills.reserved(u-S.zooDx,v-S.zooDz)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||
            hypot(u-S.tower.x,v-S.tower.z)<9||obstacles.some(o=>hypot(o.x-u,o.z-v)<o.r+1.35))continue;
         const tree=grow(u,v,8+random()*4,.19);
         const p=twig(tree,-sin(a)*1.55,cos(a)*1.55,random()-.4);
@@ -712,7 +731,7 @@ const Dashu5Scene=(()=>{
       const overlook=u> -47&&u<360&&abs(v)<20+(u+47)*.59;
       if((overlook&&u<35)||u>228&&u<590&&abs(v-S.lavaZ(u))<15||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||hypot(u-S.tower.x,v-S.tower.z)<13||
         S.court(u,v)&&KaifuPark.clear(...S.campus(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
-        entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u,v))continue;
+        entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u-S.zooDx,v-S.zooDz))continue;
       if(u>535&&u<740&&v>1060&&v<1230){
         const [along,q]=S.campus(u,v);
         if(q< -52&&abs(along)<10+(.45*(175+q)))continue;
@@ -752,6 +771,18 @@ const Dashu5Scene=(()=>{
         seats.push(...S.entranceFlock(i,st,contacts,top,clear));
       }
     }
+    {
+      const zooGroup=new T.Group();zooGroup.position.set(S.zooDx,0,S.zooDz);scene.add(zooGroup);
+      const localObstacles=[];
+      districtTick=Foothills.build({
+        T,scene:zooGroup,texture,
+        grow:(x,z,...args)=>grow(x+S.zooDx,z+S.zooDz,...args),
+        bush:(x,y,z,...args)=>bush(x+S.zooDx,y,z+S.zooDz,...args),
+        twig,singer,water,obstacles:localObstacles,occluders,seats,night,winter,season,
+        worldS:{ground:(x,z)=>S.ground(x+S.zooDx,z+S.zooDz),trail:(x,z,m)=>S.trail(x+S.zooDx,z+S.zooDz,m)}
+      });
+      for(const o of localObstacles)obstacles.push({x:o.x+S.zooDx,z:o.z+S.zooDz,r:o.r});
+    }
     // Restore the three layers missing under the tall, widely spaced crowns.
     // Sample once along the public paths. Keep the summit view, the stream of
     // basalt, feeding clearings and the sight lines at every entrance open.
@@ -768,7 +799,7 @@ const Dashu5Scene=(()=>{
     function openView(x,z){
       return onApron(x,z)||entries.some(e=>hypot(x-e.x,z-e.z)<24)||
         hypot(x+48,z)<32||x> -36&&x<360&&abs(z)<20+(x+47)*.59||
-        x>228&&x<590&&abs(z-S.lavaZ(x))<14||S.yard(x,z)||Foothills.reserved(x,z)||
+        x>228&&x<590&&abs(z-S.lavaZ(x))<14||S.yard(x,z)||Foothills.reserved(x-S.zooDx,z-S.zooDz)||
         S.basin(x,z,1.12)||S.board(x,z);
     }
     // Cluster young trees, bushes and scree in pockets. The path runs through
@@ -891,34 +922,8 @@ const Dashu5Scene=(()=>{
       }
     }
     canopy.needsUpdate=true;
-    // 5.0 summit landmark: a pale observation tower on the 213 m summit.
-    // The old 4.0 ridge set no longer fits the new layout, so this kit keeps
-    // the silhouette and the popular gallery perch without dragging 4.0 data.
-    {
-      const t=S.tower,y=ground(t.x,t.z),grp=new T.Group();
-      grp.name='大蜀山电视塔';grp.position.set(t.x,y,t.z);scene.add(grp);
-      const concrete=lambert({color:0xb5b3a5}),steel=lambert({color:0x646b6e}),pale=lambert({color:0xe1dac6}),signal=lambert({color:0xa95240});
-      const cyl=(rt,rb,h,seg,mat,py,name)=>{const m=mesh(new T.CylinderGeometry(rt,rb,h,seg),mat,name,false,grp);m.position.y=py;return m};
-      cyl(8.3,8.9,.7,32,concrete,.35,'电视塔台基');
-      cyl(2.5,3.0,2.0,20,concrete,1.65,'电视塔塔座');
-      cyl(1.55,2.65,15.2,20,concrete,10.2,'电视塔塔身');
-      cyl(5.25,5.05,.42,32,pale,18.1,'电视塔观景层');
-      const rail=new T.Mesh(new T.TorusGeometry(5.15,.075,6,36),steel);rail.rotation.x=PI/2;rail.position.y=19.35;rail.name='电视塔观景栏';grp.add(rail);
-      const rail2=new T.Mesh(new T.TorusGeometry(5.15,.035,5,36),steel);rail2.rotation.x=PI/2;rail2.position.y=18.72;grp.add(rail2);
-      for(let i=0;i<16;i++){const a=i*PI/8;const post=mesh(new T.BoxGeometry(.055,.68,.055),steel,'电视塔栏杆立柱',false,grp);post.position.set(5.15*cos(a),18.89,5.15*sin(a));}
-      cyl(1.05,1.5,3.1,16,concrete,20.0,'电视塔顶室');
-      cyl(.27,.55,17.5,10,steel,30.9,'电视塔桅杆');
-      for(const h of [21.5,24.2,27.0])cyl(.4,.4,.42,10,signal,h,'电视塔信号环');
-      cyl(.06,.13,12,6,steel,46.0,'电视塔避雷针');
-      // A small ground plaque repeats the name and height at eye level.
-      const c=document.createElement('canvas');c.width=640;c.height=160;const g=c.getContext('2d');
-      g.fillStyle='#243f32';g.fillRect(0,0,640,160);g.strokeStyle='#c6ab67';g.lineWidth=5;g.strokeRect(8,8,624,144);
-      g.fillStyle='#ffedba';g.textAlign='center';g.font='bold 54px sans-serif';g.fillText('大蜀山电视塔',320,75);
-      g.font='30px sans-serif';g.fillText('主峰 213 m  ·  登塔观景',320,126);
-      const plaque=mesh(new T.PlaneGeometry(3.8,0.95),new T.MeshBasicMaterial({map:texture(c),side:T.DoubleSide}),'电视塔铭牌',false,grp);
-      plaque.position.set(0,1.55,3.08);
-      obstacles.push({x:t.x+4.0,z:t.z+1.5,r:1.5});
-    }
+    ridge=yield* Ridge.assemble(scene,images,night,obstacles,occluders,{basalt,bark,season,summitOnly:true});
+    for(const o of scene.children)if(o.name==='大蜀山发射台')o.name='大蜀山电视塔';
     // Three 5.0 gate markers. The fixed 4.0 gate meshes are intentionally
     // not used: these follow the actual entrance stations and their yaw.
     {
