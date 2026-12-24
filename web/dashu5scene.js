@@ -941,6 +941,65 @@ const Dashu5Scene=(()=>{
         q.fillStyle='#fff1c4';q.font='bold 82px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText(st.name,256,82,470);
         const face=mesh(new T.PlaneGeometry(5.5,.92),new T.MeshBasicMaterial({map:texture(c),side:T.DoubleSide}),'山门匾',false,g);
         face.position.set(0,5.0,.78);const back=face.clone();back.position.z=-.78;g.add(back);
+        // Dressing: a stone apron, shallow steps, low rails, four lanterns,
+        // a small tiled roof, bench and direction post. All follow st.yaw.
+        const pav=lambert({color:0xb8b4a6}),pav2=lambert({color:0x8f8d82}),roofMat=lambert({color:0x46534a}),lampMat=lambert({color:0xffd68a,emissive:0x70461d});
+        const slab=mesh(new T.BoxGeometry(11.6,.2,6.2),pav,'山门石台',false,g);slab.position.y=-.035;
+        for(const zz of [-2.7,2.7]){const rim=mesh(new T.BoxGeometry(11.8,.045,.18),pav2,'山门石台边',false,g);rim.position.set(0,.07,zz);}
+        for(const sx of [-5.5,5.5]){const rim=mesh(new T.BoxGeometry(.18,.045,5.25),pav2,'山门石台边',false,g);rim.position.set(sx,.07,0);}
+        for(const dir of [-1,1])for(let k=0;k<3;k++){
+          const step=mesh(new T.BoxGeometry(11.0-.6*k,.13,.52),pav,'山门台阶',false,g);
+          step.position.set(0,.015-.064*k,dir*(3.35+.5*k));
+        }
+        for(const sx of [-5.35,5.35]){
+          for(const zz of [-2.2,0,2.2]){
+            const post=mesh(new T.BoxGeometry(.24,.96,.24),pav2,'山门石栏柱',false,g);post.position.set(sx,.48,zz);
+            const cap=mesh(new T.BoxGeometry(.42,.13,.42),gold,'山门石栏柱帽',false,g);cap.position.set(sx,1.0,zz);
+          }
+          const rail=mesh(new T.BoxGeometry(.16,.15,4.6),pav,'山门石栏',false,g);rail.position.set(sx,.77,0);
+        }
+        for(const sx of [-2.7,2.7]){
+          const cord=mesh(new T.BoxGeometry(.045,.6,.045),darkwood,'山门灯笼绳',false,g);cord.position.set(sx,4.15,.58);
+          const body=new T.Mesh(new T.SphereGeometry(.25,10,7),lambert({color:0xc7442f,emissive:night?0x4b1a10:0x24100a}));
+          body.name='山门灯笼';body.position.set(sx,3.72,.58);body.scale.set(1,1.18,1);g.add(body);
+          const top=new T.Mesh(new T.CylinderGeometry(.11,.13,.09,8),gold);top.position.set(sx,3.99,.58);g.add(top);
+          const tail=mesh(new T.BoxGeometry(.045,.23,.045),gold,'山门灯笼穗',false,g);tail.position.set(sx,3.43,.58);
+        }
+        // Two tiled roof slopes with an upturned ridge: a proper gate roof
+        // rather than the earlier oversized pyramid.
+        for(const sd of [-1,1]){
+          const slope=mesh(new T.BoxGeometry(11.8,.15,2.45),roofMat,'山门瓦顶',false,g);
+          slope.position.set(0,5.86,sd*1.06);slope.rotation.x=sd*.27;
+          const eave=mesh(new T.BoxGeometry(12.25,.11,.16),gold,'山门檐口',false,g);
+          eave.position.set(0,5.47,sd*2.27);
+        }
+        mesh(new T.BoxGeometry(11.95,.2,.28),gold,'山门屋脊',false,g).position.set(0,6.22,0);
+        for(const sx of [-6.12,6.12]){const tip=new T.Mesh(new T.SphereGeometry(.21,8,6),gold);tip.position.set(sx,6.13,0);tip.scale.set(1.15,.55,1);g.add(tip);}
+        for(const sx of [-3.3,3.3])for(const dz of [-.55,.55]){
+          const b=mesh(new T.BoxGeometry(.16,.2,.5),darkwood,'山门斗拱',false,g);b.position.set(sx,5.5,dz);
+        }
+        // Bench on the east side of the apron.
+        const benchSeat=mesh(new T.BoxGeometry(1.65,.13,.5),darkwood,'山门长凳',false,g);benchSeat.position.set(4.55,.52,-2.5);
+        for(const bx of [3.9,5.2]){const leg=mesh(new T.BoxGeometry(.14,.5,.42),pav2,'山门长凳腿',false,g);leg.position.set(bx,.25,-2.5);}
+        // Low stone bollards flank the approach (not on the center line).
+        for(const sx of [-1.55,1.55]){
+          const bol=mesh(new T.CylinderGeometry(.12,.16,1.05,8),pav2,'山门石墩',false,g);bol.position.set(sx,.5,-4.3);
+          const bolCap=new T.Mesh(new T.SphereGeometry(.2,8,6),gold);bolCap.position.set(sx,1.05,-4.3);g.add(bolCap);
+        }
+        // A direction board: calls out the first trail. The old sign artwork
+        // convention is kept, but drawn only for this gate's local route.
+        const dc=document.createElement('canvas');dc.width=512;dc.height=300;
+        const dg=dc.getContext('2d');dg.fillStyle='#213a2e';dg.fillRect(0,0,512,300);
+        dg.strokeStyle='#a98d54';dg.lineWidth=6;dg.strokeRect(6,6,500,288);
+        dg.fillStyle='#f8e4a3';dg.textAlign='center';dg.font='bold 56px sans-serif';dg.fillText('大蜀山国家森林公园',256,78);
+        dg.font='40px sans-serif';dg.fillText(st.name+' 入口',256,144);
+        dg.font='31px sans-serif';dg.fillStyle='#c5d3bf';dg.fillText(i===22?'北门 · 林荫道 → 环山路':i===23?'望江西路 · 南门 → 南坡花谷':'西入口 → 西扩景区 · 环山路',256,218);
+        dg.fillStyle='#d6b66c';dg.fillRect(62,245,388,3);
+        const dboard=mesh(new T.PlaneGeometry(2.6,1.52),new T.MeshBasicMaterial({map:texture(dc),side:T.DoubleSide}),'入口导览牌',false,g);
+        dboard.position.set(-4.55,1.52,-2.8);dboard.rotation.y=-.34;
+        for(const sx of [-4.5,-4.6]){
+          const pole=mesh(new T.BoxGeometry(.11,1.52,.11),darkwood,'入口导览牌柱',false,g);pole.position.set(sx,.76,-2.8);
+        }
       }
     }
     const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);

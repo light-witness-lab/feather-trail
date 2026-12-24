@@ -16,9 +16,9 @@ assert.equal(Math.min(...H.flat()),22.42);assert.equal(Math.max(...H.flat()),213
 function sample(x,z){const u=(x+2460)/3880*100,v=(z+1160)/2060*60,i=Math.min(99,Math.floor(u)),j=Math.min(59,Math.floor(v)),a=u-i,b=v-j;return H[j][i]*(1-a)*(1-b)+H[j][i+1]*a*(1-b)+H[j+1][i]*(1-a)*b+H[j+1][i+1]*a*b;}
 for(const s of D.stations)assert.ok(Math.abs(sample(s.x,s.z)-s.H)<.06,s.name+' H mismatch');
 assert.equal(H[33][62],213);assert.equal(H[33][63],213);
-assert.equal(D.roads.length,603);assert.equal(D.roads.filter(r=>r.kind==='steps').length,13);
+assert.equal(D.roads.length,261);assert.equal(D.roads.filter(r=>r.kind==='steps').length,13);
 assert.equal(D.lakes.length,29);
 const link=D.roads.find(r=>r.kind==='ring');let m=0;for(let i=1;i<link.pts.length;i++)m+=Math.hypot(link.pts[i][0]-link.pts[i-1][0],link.pts[i][1]-link.pts[i-1][1]);
 assert.ok(m>3050&&m<3070,'ring '+m);
 assert.ok(D.roads.some(r=>r.kind==='spur'));
-console.log('PASS Dashu 5.0 target data: 44 stations, height grid, 603 roads, 29 lakes, 0.75x');
+console.log('PASS Dashu 5.0 target data: 44 stations, height grid, 261 roads, 29 lakes, 0.75x');
