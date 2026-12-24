@@ -659,7 +659,7 @@ const Dashu5Scene=(()=>{
         // Frame the summit and temple from the sides. Neither view should
         // be obscured by a perch generated directly in front of the camera.
         if(i===21||(i===5&&u>x&&abs(v)<(u-x)*.92)||(i===20&&Math.abs(a-yaw)<.88))continue;
-        if(Foothills.reserved(u-S.zooDx,v-S.zooDz)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||
+        if(Foothills5.reserved(u-S.zooDx,v-S.zooDz)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||
            hypot(u-S.tower.x,v-S.tower.z)<9||obstacles.some(o=>hypot(o.x-u,o.z-v)<o.r+1.35))continue;
         const tree=grow(u,v,8+random()*4,.19);
         const p=twig(tree,-sin(a)*1.55,cos(a)*1.55,random()-.4);
@@ -731,7 +731,7 @@ const Dashu5Scene=(()=>{
       const overlook=u> -47&&u<360&&abs(v)<20+(u+47)*.59;
       if((overlook&&u<35)||u>228&&u<590&&abs(v-S.lavaZ(u))<15||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||hypot(u-S.tower.x,v-S.tower.z)<13||
         S.court(u,v)&&KaifuPark.clear(...S.campus(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
-        entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u-S.zooDx,v-S.zooDz))continue;
+        entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills5.reserved(u-S.zooDx,v-S.zooDz))continue;
       if(u>535&&u<740&&v>1060&&v<1230){
         const [along,q]=S.campus(u,v);
         if(q< -52&&abs(along)<10+(.45*(175+q)))continue;
@@ -772,16 +772,38 @@ const Dashu5Scene=(()=>{
       }
     }
     {
-      const zooGroup=new T.Group();zooGroup.position.set(S.zooDx,0,S.zooDz);scene.add(zooGroup);
+      const zooGroup=new T.Group();zooGroup.position.set(S.zooDx,S.zooLift,S.zooDz);scene.add(zooGroup);
       const localObstacles=[];
-      districtTick=Foothills.build({
+      districtTick=Foothills5.build({
         T,scene:zooGroup,texture,
         grow:(x,z,...args)=>grow(x+S.zooDx,z+S.zooDz,...args),
-        bush:(x,y,z,...args)=>bush(x+S.zooDx,y,z+S.zooDz,...args),
+        bush:(x,y,z,...args)=>bush(x+S.zooDx,y+S.zooLift,z+S.zooDz,...args),
         twig,singer,water,obstacles:localObstacles,occluders,seats,night,winter,season,
-        worldS:{ground:(x,z)=>S.ground(x+S.zooDx,z+S.zooDz),trail:(x,z,m)=>S.trail(x+S.zooDx,z+S.zooDz,m)}
+        worldS:{ground:(x,z)=>S.ground(x+S.zooDx,z+S.zooDz)-S.zooLift,trail:(x,z,m)=>S.trail(x+S.zooDx,z+S.zooDz,m)}
       });
-      for(const o of localObstacles)obstacles.push({x:o.x+S.zooDx,z:o.z+S.zooDz,r:o.r});
+      let blockedZooTrail=0;
+      for(const o of localObstacles){
+        const ox=o.x+S.zooDx,oz=o.z+S.zooDz;
+        // Old 4.0 parking bays and props must not block the official 5.0
+        // paths through the enlarged zoo. Drop only colliders whose circle
+        // overlaps a trail centreline; leave the rest of the set intact.
+        if(ox<-760||ox>-430||oz<30||oz>390)continue; // old street/ridge leftovers
+        if(S.trail(ox,oz,true)<o.r+.08){blockedZooTrail++;continue}
+        obstacles.push({x:ox,z:oz,r:o.r});
+      }
+      // The three relocated exhibits now stand at their own 5.0 heights, not
+      // at the old gate datum. Builders use a local 37 m ground datum; lower
+      // each child group by the difference so it lands on its target station.
+      const keepZoo=new Set(['-285,604','-486,810','-358,591','-382,747']);
+      for(const g of zooGroup.children){
+        // Hide the non-zoo 4.0 street/ridge/volcano set that the copy still
+        // builds; its old coordinates were chosen for a different world.
+        if(g.children.length&&!keepZoo.has(Math.round(g.position.x)+','+Math.round(g.position.z)))g.visible=false;
+      }
+      for(const [ox,oz,i] of [[-486,810,41],[-358,591,42],[-382,747,43]]){
+        const ex=zooGroup.children.find(g=>Math.abs(g.position.x-ox)<.01&&Math.abs(g.position.z-oz)<.01);
+        if(ex)ex.position.y=stations[i].H-37-S.zooLift;
+      }
     }
     // Restore the three layers missing under the tall, widely spaced crowns.
     // Sample once along the public paths. Keep the summit view, the stream of
@@ -799,7 +821,7 @@ const Dashu5Scene=(()=>{
     function openView(x,z){
       return onApron(x,z)||entries.some(e=>hypot(x-e.x,z-e.z)<24)||
         hypot(x+48,z)<32||x> -36&&x<360&&abs(z)<20+(x+47)*.59||
-        x>228&&x<590&&abs(z-S.lavaZ(x))<14||S.yard(x,z)||Foothills.reserved(x-S.zooDx,z-S.zooDz)||
+        x>228&&x<590&&abs(z-S.lavaZ(x))<14||S.yard(x,z)||Foothills5.reserved(x-S.zooDx,z-S.zooDz)||
         S.basin(x,z,1.12)||S.board(x,z);
     }
     // Cluster young trees, bushes and scree in pockets. The path runs through
@@ -928,10 +950,14 @@ const Dashu5Scene=(()=>{
     // not used: these follow the actual entrance stations and their yaw.
     {
       const stone=lambert({color:0xb8b4a4}),darkwood=lambert({color:0x5d4e39}),gold=lambert({color:0xbd9859});
+      const postRed=lambert({color:0x8d392c}),tileGrey=lambert({color:0x3d5147}),tileLight=lambert({color:0x5e7061}),plaque=lambert({color:0xe8d7a8});
       for(const i of [22,23,24]){
         const st=stations[i],y=ground(st.x,st.z),g=new T.Group();g.position.set(st.x,y,st.z);g.rotation.y=-st.yaw;scene.add(g);
+        const local=(lx,lz)=>[st.x+lx*cos(st.yaw)-lz*sin(st.yaw),st.z+lx*sin(st.yaw)+lz*cos(st.yaw)];
+        const gateObstacle=(lx,lz,r)=>{const [ox,oz]=local(lx,lz);obstacles.push({x:ox,z:oz,r});};
         for(const sx of [-4.2,4.2]){
-          mesh(new T.BoxGeometry(1.15,4.3,1.15),stone,'山门石柱',false,g).position.set(sx,2.25,0);
+          mesh(new T.BoxGeometry(1.38,.62,1.38),stone,'山门柱础',false,g).position.set(sx,.31,0);
+          mesh(new T.BoxGeometry(1.15,4.3,1.15),postRed,'山门石柱',false,g).position.set(sx,2.25,0);
           const p=new T.Mesh(new T.BoxGeometry(1.55,.37,1.55),gold);p.position.set(sx,4.5,0);g.add(p);obstacles.push({x:st.x+sx*cos(st.yaw),z:st.z+sx*sin(st.yaw),r:.62});
         }
         mesh(new T.BoxGeometry(10.9,.8,1.5),darkwood,'山门横梁',false,g).position.set(0,4.85,0);
@@ -1000,6 +1026,186 @@ const Dashu5Scene=(()=>{
         for(const sx of [-4.5,-4.6]){
           const pole=mesh(new T.BoxGeometry(.11,1.52,.11),darkwood,'入口导览牌柱',false,g);pole.position.set(sx,.76,-2.8);
         }
+        // A mountain gate rather than a bare arch: lacquered posts on stone
+        // plinths, closed side bays with lattice, tile ribs on the two roof
+        // slopes, eave-end nails, bracket sets, a pair of stone lions and
+        // planted beds. Everything is local to the gate and turns with yaw.
+        for(const sx of [-4.2,4.2]){
+          const collar=mesh(new T.BoxGeometry(1.25,.13,1.25),gold,'山门柱箍',false,g);collar.position.set(sx,4.16,0);
+          const cap=mesh(new T.BoxGeometry(1.62,.28,1.62),pav,'山门柱冠',false,g);cap.position.set(sx,4.48,0);
+        }
+        for(const sx of [-5.12,5.12]){
+          // Side bay: red post, sealed lattice frame, cross bars.
+          mesh(new T.BoxGeometry(.54,3.8,.2),postRed,'山门边柱',false,g).position.set(sx,2.15,0);
+          for(const zz of [-.14,.14]){
+            for(const yy of [.65,4.03]){const r=mesh(new T.BoxGeometry(.55,.12,.08),gold,'山门格栅框',false,g);r.position.set(sx,yy,zz);}
+            for(const xx of [-.17,0,.17]){const r=mesh(new T.BoxGeometry(.035,3.35,.055),gold,'山门格栅',false,g);r.position.set(sx+xx,2.26,zz);}
+            for(let k=1;k<8;k++){const r=mesh(new T.BoxGeometry(.47,.035,.055),gold,'山门格栅',false,g);r.position.set(sx,.7+k*.41,zz);}
+          }
+        }
+        for(const sd of [-1,1]){
+          for(let k=-8;k<=8;k++){
+            const rib=mesh(new T.BoxGeometry(.095,.085,2.34),tileLight,'山门瓦垄',false,g);
+            rib.position.set(k*.68,5.94,sd*1.06);rib.rotation.x=sd*.27;
+          }
+          for(let k=-8;k<=8;k++){
+            const end=new T.Mesh(new T.CylinderGeometry(.105,.105,.055,10),gold);
+            end.name='山门瓦当';end.rotation.x=PI/2;end.position.set(k*.68,5.40,sd*2.30);g.add(end);
+          }
+          for(let k=-4;k<=4;k++){
+            const dg2=mesh(new T.BoxGeometry(.18,.34,.14),tileLight,'山门斗拱',false,g);
+            dg2.position.set(k*1.21,5.13,sd*.78);
+            const small=mesh(new T.BoxGeometry(.48,.11,.17),gold,'山门斗拱',false,g);
+            small.position.set(k*1.21,5.33,sd*.78);
+          }
+        }
+        for(const sx of [-3.35,3.35]){
+          // Stylised seated guardian lion on a carved pedestal.
+          const p0=mesh(new T.BoxGeometry(1.05,.5,1.1),stone,'石狮座',false,g);p0.position.set(sx,.25,3.55);
+          const p1=mesh(new T.BoxGeometry(.86,.14,1.0),pav,'石狮座上盖',false,g);p1.position.set(sx,.55,3.55);
+          const body=new T.Mesh(new T.SphereGeometry(.34,12,8),pav);body.name='石狮';body.scale.set(1.08,.94,1.3);body.position.set(sx,1.02,3.48);g.add(body);
+          const head=new T.Mesh(new T.SphereGeometry(.28,12,8),pav);head.name='石狮头';head.scale.set(1.1,.95,1);head.position.set(sx,1.43,3.73);g.add(head);
+          for(const d of [-1,1]){
+            const ear=new T.Mesh(new T.SphereGeometry(.1,8,6),pav);ear.position.set(sx+d*.19,1.63,3.72);ear.scale.set(.8,1.2,.7);g.add(ear);
+            const paw=mesh(new T.BoxGeometry(.17,.28,.33),pav,'石狮爪',false,g);paw.position.set(sx+d*.22,.69,3.98);
+          }
+          const mane=new T.Mesh(new T.SphereGeometry(.37,10,7),pav);mane.name='石狮鬃';mane.scale.set(1.07,.92,1.12);mane.position.set(sx,1.36,3.45);g.add(mane);
+          gateObstacle(sx,3.55,.62);
+        }
+        for(const sx of [-5.18,5.18]){
+          const bed=mesh(new T.BoxGeometry(1.16,.34,.72),pav2,'山门花池',false,g);bed.position.set(sx,.1,3.34);
+          for(let k=0;k<4;k++){
+            const fr=new T.Mesh(new T.IcosahedronGeometry(.27,1),lambert({color:k%2?0x73904f:0xa8b65c}));
+            fr.name='山门花池植物';fr.position.set(sx+(k-1.5)*.27,.56,3.34+(k%2?-.11:.1));g.add(fr);
+          }
+          gateObstacle(sx,3.34,.6);
+        }
+        // Vertical couplets on the two centre columns: same plate both sides.
+        const phrase=i===22?['林深闻鸟语','山静听松风']:i===23?['花谷迎春色','云峰接远晴']:['西岭千重翠','晴湖一镜开'];
+        for(const side of [-1,1]){
+          const tc=document.createElement('canvas');tc.width=128;tc.height=512;const tx=tc.getContext('2d');
+          tx.fillStyle='#34231c';tx.fillRect(0,0,128,512);tx.strokeStyle='#c2a15d';tx.lineWidth=6;tx.strokeRect(5,5,118,502);
+          tx.fillStyle='#f2dda3';tx.font='bold 67px sans-serif';tx.textAlign='center';tx.textBaseline='middle';
+          const line=phrase[side<0?0:1];for(let k=0;k<line.length;k++)tx.fillText(line[k],64,67+k*90);
+          const cp=mesh(new T.PlaneGeometry(.38,1.95),new T.MeshBasicMaterial({map:texture(tc),side:T.DoubleSide}),'山门楹联',false,g);
+          cp.position.set(side*4.2,2.62,.59);
+        }
+      }
+    }
+    // 5.0 动物园 1:1 轮廓：按完整园区边界每 3 m 一根木桩、两道横栏。
+    // 步道穿过的位置自动留出豁口；这是外轮廓，不参与碰撞。
+    if(typeof Dashu5Data!=='undefined'&&Dashu5Data.zooBoundary){
+      const b=Dashu5Data.zooBoundary,dummy=new T.Object3D(),unit=new T.Vector3(1,0,0),vec=new T.Vector3();
+      const chain=[];
+      for(let i=1;i<b.length;i++){
+        const [ax,az]=b[i-1],[bx,bz]=b[i],L=hypot(bx-ax,bz-az),n=max(1,Math.round(L/3.1));
+        for(let k=(i===1?0:1);k<=n;k++){
+          const t=k/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t;
+          chain.push({x,z,ok:S.trail(x,z,true)>1.35&&!S.basin(x,z,1.02)});
+        }
+      }
+      const posts=chain.filter(p=>p.ok);
+      const pm=new T.InstancedMesh(new T.BoxGeometry(.19,1.42,.19),lambert({color:0x5e4938}),Math.max(1,posts.length));
+      pm.name='动物园 · 边界木桩';pm.count=posts.length;
+      posts.forEach((p,i)=>{dummy.position.set(p.x,ground(p.x,p.z)+.71,p.z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();pm.setMatrixAt(i,dummy.matrix)});
+      pm.instanceMatrix.needsUpdate=true;scene.add(pm);
+      const rails=[];
+      for(let i=1;i<chain.length;i++){
+        const a=chain[i-1],c=chain[i];if(!a.ok||!c.ok)continue;
+        const L=hypot(c.x-a.x,c.z-a.z);if(L>3.8)continue;
+        rails.push([a,c,L]);
+      }
+      const rm=new T.InstancedMesh(new T.BoxGeometry(1,1,1),lambert({color:0x806952}),Math.max(1,rails.length*2));
+      rm.name='动物园 · 边界横栏';rm.count=rails.length*2;let ri=0;
+      for(const [a,c,L] of rails)for(const hh of [.62,1.04]){
+        const ya=ground(a.x,a.z)+hh,yc=ground(c.x,c.z)+hh;
+        dummy.position.set((a.x+c.x)/2,(ya+yc)/2,(a.z+c.z)/2);
+        dummy.rotation.set(0,0,0);
+        vec.set(c.x-a.x,yc-ya,c.z-a.z).normalize();dummy.quaternion.setFromUnitVectors(unit,vec);
+        dummy.scale.set(L,.085,.085);dummy.updateMatrix();rm.setMatrixAt(ri++,dummy.matrix);
+      }
+      rm.instanceMatrix.needsUpdate=true;scene.add(rm);
+    }
+    // 5.0 西扩：把地图上 8 个有名字的站点做成可辨认的小地块，而不是纯林地。
+    // Coordinates are exactly the 44-station targets; all decorations stay off
+    // the mapped trail centreline so the route graph is untouched.
+    {
+      const capitals={25:'祥云广场',26:'滨水林',27:'桃花岛',28:'樱花路',33:'枫林路',34:'西扩北塘',35:'西扩南塘',15:'月季园',19:'苇荡渔音'};
+      const subs={25:'西扩景区 · 游客广场',26:'水杉林荫 · 亲水步道',27:'春水花岛 · 桃林栈道',28:'春樱夹道 · 沿湖慢行',33:'秋色林道 · 西岭山脚',34:'北塘观鸟 · 环塘步道',35:'南塘岸线 · 湿地栈道',15:'四时花境 · 月季园',19:'湿地苇荡 · 观鸟听音'};
+      const wood=lambert({color:0x5b4735}),cream=lambert({color:0xe6dbc1}),slate=lambert({color:0x9f998b});
+      for(const k of Object.keys(capitals)){
+        const i=+k,st=stations[i],fw=[sin(st.yaw),-cos(st.yaw)],rt=[cos(st.yaw),sin(st.yaw)];
+        let sx=st.x+rt[0]*2.5+fw[0]*2.2,sz=st.z+rt[1]*2.5+fw[1]*2.2;
+        if(S.trail(sx,sz,true)<1.0){sx=st.x-rt[0]*2.5+fw[0]*1.5;sz=st.z-rt[1]*2.5+fw[1]*1.5;}
+        const sy=ground(sx,sz),g=new T.Group();g.position.set(sx,sy,sz);g.rotation.y=Math.atan2(st.x-sx,st.z-sz);scene.add(g);
+        for(const px of [-.82,.82]){const post=mesh(new T.BoxGeometry(.11,1.62,.11),wood,'西扩 · '+capitals[k]+' · 牌柱',false,g);post.position.set(px,.81,0);}
+        const c=document.createElement('canvas');c.width=512;c.height=220;const q=c.getContext('2d');
+        q.fillStyle='#203e31';q.fillRect(0,0,512,220);q.strokeStyle='#c7a968';q.lineWidth=6;q.strokeRect(5,5,502,210);
+        q.fillStyle='#f7e5ac';q.textAlign='center';q.font='bold 62px sans-serif';q.fillText(capitals[k],256,88);
+        q.fillStyle='#c1d1c0';q.font='28px sans-serif';q.fillText(subs[k],256,150);
+        q.fillStyle='#c7a968';q.fillRect(72,170,368,2);
+        const b=mesh(new T.PlaneGeometry(2.15,.93),new T.MeshBasicMaterial({map:texture(c),side:T.DoubleSide}),'西扩 · '+capitals[k]+' · 站牌',false,g);
+        b.position.set(0,1.31,0);
+        // A small approach panel tells the target H, reinforcing the same scale.
+        const hc=document.createElement('canvas');hc.width=128;hc.height=128;const hq=hc.getContext('2d');hq.fillStyle='#1e3328';hq.fillRect(0,0,128,128);hq.fillStyle='#e0c57d';hq.font='bold 56px sans-serif';hq.textAlign='center';hq.textBaseline='middle';hq.fillText(Math.round(st.H),64,67);
+        const hp=mesh(new T.PlaneGeometry(.42,.42),new T.MeshBasicMaterial({map:texture(hc),side:T.DoubleSide}),'西扩 · 高程牌',false,g);hp.position.set(1.28,1.72,0);
+      }
+      // 祥云广场: a small round paved terrace at the junction, with a stele.
+      {
+        const st=stations[25],py=ground(st.x,st.z)+.055;
+        const pad=mesh(new T.CylinderGeometry(3.9,4.05,.12,30),slate,'祥云广场 · 石台',false);pad.position.set(st.x,py,st.z);
+        const rim=mesh(new T.TorusGeometry(3.92,.09,6,30),lambert({color:0xc2a66e}),'祥云广场 · 石缘',false);rim.rotation.x=PI/2;rim.position.set(st.x,py+.07,st.z);
+        const step=mesh(new T.CylinderGeometry(4.35,4.5,.06,30),cream,'祥云广场 · 台阶',false);step.position.set(st.x,py-.04,st.z);
+        const sxx=st.x+3.15,szz=st.z+.6,sy0=ground(sxx,szz),sg=new T.Group();sg.position.set(sxx,sy0,szz);sg.rotation.y=Math.atan2(st.x-sxx,st.z-szz);scene.add(sg);
+        const stele=mesh(new T.BoxGeometry(.95,1.75,.38),lambert({color:0xc6bfa7}),'祥云广场 · 石碑',false,sg);stele.position.set(0,.86,0);
+        const sc=document.createElement('canvas');sc.width=128;sc.height=420;const sq=sc.getContext('2d');sq.fillStyle='#f2e5bc';sq.fillRect(0,0,128,420);sq.fillStyle='#3d2d22';sq.font='bold 62px serif';sq.textAlign='center';sq.textBaseline='middle';['祥','云','广','场'].forEach((ch,j)=>sq.fillText(ch,64,70+j*91));
+        const sp=mesh(new T.PlaneGeometry(.55,1.55),new T.MeshBasicMaterial({map:texture(sc),side:T.DoubleSide}),'祥云广场 · 石碑字',false,sg);sp.position.set(0,.9,.215);
+        const benchAt=(bx,bz,ang)=>{
+          const bg=new T.Group();bg.position.set(bx,ground(bx,bz),bz);bg.rotation.y=ang;scene.add(bg);
+          const seat=mesh(new T.BoxGeometry(1.65,.12,.45),wood,'祥云广场 · 长凳',false,bg);seat.position.y=.48;
+          for(const lx of [-.62,.62]){const leg=mesh(new T.BoxGeometry(.12,.46,.36),slate,'祥云广场 · 长凳腿',false,bg);leg.position.set(lx,.23,0);}
+        };
+        benchAt(st.x-2.6,st.z+2.8,.55);benchAt(st.x+2.2,st.z-2.9,-.8);
+      }
+      // Flower drifts for 月季园 / 桃花岛 / 樱花路 / 枫林路, placed only where
+      // they do not encroach on the official trail (trail(margin=true) < 0).
+      const plant=(i,n,rad,bloom,hgt)=>{
+        const st=stations[i];let made=0;
+        for(let k=0;k<n;k++){
+          const a=k*2.399,rr=rad*(.65+.36*((k*7)%11)/10),x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
+          if(S.trail(x,z,true)<.25||!S.walkable(x,z)||S.board(x,z))continue;
+          if(hgt)grow(x,z,hgt,.15);else bush(x,ground(x,z),z,1.05+(k%4)*.2,3,bloom);
+          made++;
+        }
+        return made;
+      };
+      plant(15,26,11,true,0);       // 月季园
+      plant(27,22,12,true,0);       // 桃花岛
+      plant(28,28,14,true,0);       // 樱花路
+      plant(33,16,12,true,0);       // 枫林路
+      // Two timber pond-side decks (北塘 / 南塘), with a low rail and a bench.
+      for(const i of [34,35]){
+        const st=stations[i],fw=[sin(st.yaw),-cos(st.yaw)],rt=[cos(st.yaw),sin(st.yaw)];
+        for(const side of [-1,1]){
+          const dx=st.x+rt[0]*4.4*side+fw[0]*1.2,dz=st.z+rt[1]*4.4*side+fw[1]*1.2;
+          if(S.trail(dx,dz,true)<.2||!S.walkable(dx,dz)||S.board(dx,dz))continue;
+          const y=ground(dx,dz),g=new T.Group();g.position.set(dx,y,dz);g.rotation.y=-st.yaw;scene.add(g);
+          const deck=mesh(new T.BoxGeometry(2.7,.16,2.0),wood,'西扩 · '+(i===34?'北塘':'南塘')+' · 观景台',false,g);deck.position.y=.12;
+          for(const hx of [-1.2,1.2]){const rail=mesh(new T.BoxGeometry(.10,.55,1.5),wood,'观景台 · 木栏',false,g);rail.position.set(hx,.46,-.25);}
+          const bench=mesh(new T.BoxGeometry(1.62,.12,.42),cream,'观景台 · 长凳',false,g);bench.position.set(0,.47,-.62);
+          break;
+        }
+      }
+      // 苇荡渔音: a reedy patch and a simple visitor marker where the map says wetland.
+      {
+        const st=stations[19],rng=(n)=>((Math.imul(n,1103515245)+12345)>>>0)/4294967296;
+        const reedGeo=new T.ConeGeometry(.06,1.35,5);const reedMat=lambert({color:0x899a56});const reeds=[];
+        for(let k=0;k<90;k++){
+          const a=k*2.399,rr=3.5+rng(k)*8.5,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
+          if(S.trail(x,z,true)<.3||!S.walkable(x,z)||S.board(x,z))continue;
+          reeds.push([x,ground(x,z)+.68,z]);
+        }
+        if(reeds.length){const im=new T.InstancedMesh(reedGeo,reedMat,reeds.length);im.name='苇荡渔音 · 芦苇';const dm=new T.Object3D();reeds.forEach((p,i)=>{dm.position.set(p[0],p[1],p[2]);dm.scale.set(1,.72+(i%5)*.12,1);dm.rotation.set(0,i*1.7,.07*((i%3)-1));dm.updateMatrix();im.setMatrixAt(i,dm.matrix)});im.instanceMatrix.needsUpdate=true;scene.add(im);}
       }
     }
     const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);
@@ -1125,7 +1331,7 @@ const Dashu5Scene=(()=>{
       tick(t,camera,reduce){
         uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
         const {x,z,y}=camera.position,range=mobile?174:218;
-        districtTick(x,z,uniforms.time.value);
+        districtTick(x-S.zooDx,z-S.zooDz,uniforms.time.value);
         templeTick(x,z);
         const altitude=y-ground(x,z);
         lava.visible=abs(x-407)<590&&abs(z+365)<560||altitude>45;

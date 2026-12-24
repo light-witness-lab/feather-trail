@@ -38,13 +38,14 @@ const Dashu5=(()=>{
   // Entrance cameras and gate headings follow the actual first segment of
   // the trail network, not the straight line to the summit. North and west
   // approaches bend around the hill; south joins the avenue first.
-  const gateYaw={22:-Math.PI/4,23:-Math.PI/2,24:2.6770152447639575};
+  const gateYaw={22:-Math.PI/4,23:-Math.PI/2,24:2.6770152447639575,36:0,41:0,42:-.28,43:1.22};
   for(const s of stations){
     s.day=note[s.name]||('在'+s.name+'附近慢走，留意林缘和水岸的鸟群。');
     s.night='夜色里沿路慢走，林间有鸮鸣，水边也能听到夜鸟。';
     if(ascentNames.has(s.name))s.ascent=s.name==='登山石阶'?'登山石阶':'登山步道';
   }
   for(const i in gateYaw)stations[i].yaw=gateYaw[i];
+  for(const i of [36,41,42,43])stations[i].pitch=-.015;
   const rawRoads=D.roads.map(r=>({...r,points:r.pts}));
   const ring0=rawRoads.find(r=>r.kind==='ring');
   // ParkRoute grows its main graph by walking out from node zero; the ring
@@ -90,7 +91,13 @@ const Dashu5=(()=>{
       h+=templeLift*lift;
     }
     if(WestPark.near(x-wx,z-wz))h=WestPark.grade(x-wx,z-wz,h-westLift)+westLift;
-    h=Foothills.grade(x-zooDx,z-zooDz,h-zooLift)+zooLift;
+    // 5.0 target DEM already carries the real 0.75x relief; the 4.0 zoo
+    // grade forced a fixed 37 m datum and no longer applies after relocation.
+    // Keep only the 百鸟园 pond basin at the relocated exhibit centre.
+    {
+      const pp=hypot((x-stations[41].x)/10,(z-(stations[41].z-26))/9);
+      if(pp<1.1)h-=min(2.0,max(0,1.1-pp)*7);
+    }
     for(const s of stations){
       if(abs(x-s.x)>9||abs(z-s.z)>9)continue;
       const d=hypot(x-s.x,z-s.z);
@@ -105,7 +112,7 @@ const Dashu5=(()=>{
     if(basin(x,z,1.012))return false;
     if(court(x,z)&&KaifuPark.blocked(...campus(x,z)))return false;
     if(WestPark.near(x-wx,z-wz)&&WestPark.blocked(x-wx,z-wz))return false;
-    if(Foothills.blocked(x-zooDx,z-zooDz))return false;
+    if(Foothills5.blocked(x-zooDx,z-zooDz))return false;
     if(hypot(x-tower.x,z-tower.z)<tower.stairOut+1.7)return false;
     return true;
   }
@@ -123,7 +130,7 @@ const Dashu5=(()=>{
   const frontage=(along,out=58)=>[tox+tca*along+tsa*out,toz-tsa*along+tca*out];
   const court=(x,z)=>{const c=campus(x,z);return abs(c[0])<170&&c[1]>-90&&c[1]<390;};
   const yard=(x,z)=>court(x,z)&&KaifuPark.inside(...campus(x,z));
-  const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z))||WestPark.near(x-wx,z-wz)&&WestPark.board(x-wx,z-wz)||Foothills.board(x-zooDx,z-zooDz);
+  const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z))||WestPark.near(x-wx,z-wz)&&WestPark.board(x-wx,z-wz)||Foothills5.board(x-zooDx,z-zooDz);
   for(const route of KaifuPark.paths){const line=route.map(([u,q])=>axis(u,q));network.push(line);bikePaths.push(line);}
   const pierAt=()=>false;
   const wx=stations[24].x+516,wz=stations[24].z-52,westLift=stations[24].H-16.3;

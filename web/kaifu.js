@@ -594,7 +594,7 @@ const KaifuPark=(()=>{
         }
         // The lookout follows the lower bank opposite the gate. Keep the central
         // approach open for the marked crossing and the scooter pickup.
-        here(0,-72,0,S.floor(...S.axis(0,-72)));
+        here(0,-72,0,S.floor(...S.axis(0,-72))-(S.templeLift||0));
         box(0x725039,0,-.1,0,12,.28,9);
         for(const a of [-1,1]){
           for(let j=3;j<=5;j++)box(0x604333,a*j,.52,-4,.12,1,.12);
