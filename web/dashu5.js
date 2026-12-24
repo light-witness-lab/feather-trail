@@ -38,7 +38,9 @@ const Dashu5=(()=>{
   // Entrance cameras and gate headings follow the actual first segment of
   // the trail network, not the straight line to the summit. North and west
   // approaches bend around the hill; south joins the avenue first.
-  const gateYaw={22:-Math.PI/4,23:-Math.PI/2,24:2.6770152447639575,36:0,41:0,42:-.28,43:2.69};
+  // 南门山门不再横跨望江西路：移到道路北侧的 5.0 上山步道口，站心视线朝向山门。
+  const southGate={x:-60.6,z:557.5,y:57.5,dir:-1.13};
+  const gateYaw={22:-Math.PI/4,23:Math.atan2(southGate.x-stations[23].x,-(southGate.z-stations[23].z)),24:2.6770152447639575,36:0,41:0,42:-.28,43:2.80};
   for(const s of stations){
     s.day=note[s.name]||('在'+s.name+'附近慢走，留意林缘和水岸的鸟群。');
     s.night='夜色里沿路慢走，林间有鸮鸣，水边也能听到夜鸟。';
@@ -100,17 +102,28 @@ const Dashu5=(()=>{
       const rd=(cx,cz,hx,hz)=>hypot(max(0,abs(x-cx)-hx),max(0,abs(z-cz)-hz));
       const dd=min(rd(-506.6,135,80,73),rd(-552.6,222,90,45));
       if(dd<26){
-        const mdist=hypot(x+568.6,z-291);
-        const leave=smooth((50-mdist)/20);
+        const mdist=hypot(x+568.6,z-303);
+        let leave=smooth((65-mdist)/20);
+        // 松鼠猴园站在老停车场台地的南坎下：给入园步道留一条 20 m 的缓坡
+        // 走廊（61.0 m 高处的站心到 241 m 处的台面），其余台地仍整平到 75.7 m.
+        const d43=hypot(x-stations[43].x,z-stations[43].z);
+        const ramp=clamp((stations[43].z-z)/20),corr=smooth((22-d43)/6);
+        leave=max(leave,(1-ramp)*corr);
         h+=(75.7-h)*smooth((26-dd)/26)*(1-leave);
       }
     }
+    // 南门山门的小平台：不横跨望江西路，落在上山步道口。
+    {
+      const d=hypot(x-southGate.x,z-southGate.z);
+      if(d<12)h+=(southGate.y-h)*smooth((12-d)/5);
+    }
     // Keep only the 百鸟园 pond basin at the relocated exhibit centre.
     {
-      const pp=hypot((x-stations[41].x)/10,(z-(stations[41].z-26))/9);
+      const pp=hypot((x-stations[41].x)/17.2,(z-(stations[41].z-26))/15.2);
       if(pp<1.1)h-=min(2.0,max(0,1.1-pp)*7);
     }
     for(const s of stations){
+      if(s===stations[43])continue; // its natural height is already 65.77 (H=65.8)
       if(abs(x-s.x)>9||abs(z-s.z)>9)continue;
       const d=hypot(x-s.x,z-s.z);
       if(d<7.2)h+=(s.H-h)*smooth((7.2-d)/4.6);
@@ -233,7 +246,7 @@ const Dashu5=(()=>{
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
   const big={big:true,v5:true,scale:.75,peak,templeLift,westLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
-    ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,wx,wz,zooBridge,
+    ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,wx,wz,zooBridge,southGate,
     stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,relocateBike,cycleBay,
     lavaZ:x=>-256-(x-223)*.38,

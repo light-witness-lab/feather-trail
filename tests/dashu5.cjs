@@ -35,7 +35,11 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         c.yaw=Math.atan2(q[steps][0]-c.x,c.z-q[steps][1]);
         if(World.walk(0,1,1/30,false)<1e-5)stalled++;
       }
-      return {n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,
+      const bb=S.zooBridge,bi=33,bp0=bb.pts[0],bp1=bb.pts[bb.pts.length-1];
+      const bridgePlan=ParkRoute.planTo(bp0[0],bp0[1],bp1);
+      const bridge={len:+bb.total.toFixed(0),n:bb.pts.length,rise:+(bb.ys[bi]-S.ground(bb.pts[bi][0],bb.pts[bi][1])).toFixed(1),
+        floor:+(S.floor(bb.pts[bi][0],bb.pts[bi][1])-bb.ys[bi]).toFixed(2),plan:bridgePlan?bridgePlan.length:0};
+      return {n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,bridge,
         range:[Math.min(...S.stations.map(s=>s.H)),Math.max(...S.stations.map(s=>s.H))],
         names:S.stations.slice(12,20).map(s=>s.name),bad,ntree,canopy,ferns,
         route:+S.roadMetres.toFixed(0),bounds:[S.westEdge,S.bank(0),S.north,S.limit],tower:S.tower.x+','+S.tower.z,
@@ -48,6 +52,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.ok(data.ntree>=20000&&data.canopy>=80000&&data.ferns>=4000,'forest density');
     assert.ok(data.walked.steps>30&&data.walked.stalled===0,'walk '+JSON.stringify(data.walked));
     assert.deepEqual(data.shuttleBad,[],'shuttle stops');assert.deepEqual(data.rideBad,[],'bike routes');
+    assert.equal(data.bridge.n,61);assert.ok(data.bridge.len>=360&&data.bridge.len<=380,'bridge length');assert.ok(data.bridge.rise>=12,'bridge deck');assert.equal(data.bridge.floor,0);assert.ok(data.bridge.plan>100,'bridge plan');
     for(const s of data.out){assert.ok(s.w&&s.zone!=null&&s.c&&Math.abs(s.f-s.H)<.15);assert.ok(s.t<2);}
     for(let i=0;i<44;i++)assert.ok(data.out[i].zone===i,i);
     assert.ok(data.tower);assert.ok(data.bounds[1]-data.bounds[0]===3880);

@@ -6,7 +6,7 @@ const Foothills5=(()=>{
   const stream=z=>157+1.45*sin((z+1090)*.075);
   const bridges=[-1040,-965,-897];
   const bridge=z=>bridges.some(v=>abs(v-z)<2);
-  const pool=(x,z)=>hypot((x+554)/10,(z-508)/9);
+  const pool=(x,z)=>hypot((x+554)/17.2,(z-508)/15.2);
   const channel=(x,z)=>z< -853&&z> -1090&&abs(x-stream(z))<2.38;
   const street=[0,-416],zoo=[-285,604],ridge=[-273,-120];
   // Zoo geometry, station pins, habitat and collision checks share this origin.
@@ -14,7 +14,7 @@ const Foothills5=(()=>{
   // Move whole exhibits as rigid groups. Do not scale animals, rails or visitors.
   // 5.0 targets: shift each exhibit by the same delta as the old 4.0 station
   // -> its target station. gate keeps `zoo`; the aviary gets its own origin.
-  const birdOrigin=[-486,810],giraffeOrigin=[-358,591],monkeyOrigin=[-400,789];
+  const birdOrigin=[-486,810],giraffeOrigin=[-358,591],monkeyOrigin=[-400,801];
   const birdC=[birdOrigin[0]-554,birdOrigin[1]+508];
   const savanna=(x,z)=>[x+giraffeOrigin[0],z+giraffeOrigin[1]];
   const primate=(x,z)=>[x+monkeyOrigin[0],z+monkeyOrigin[1]];
@@ -69,7 +69,7 @@ const Foothills5=(()=>{
     if(MonkeyPark.inside(x-monkeyOrigin[0],z-monkeyOrigin[1])||
        inSavanna(x-giraffeOrigin[0],z-giraffeOrigin[1]))return true;
     const pbx=x-birdOrigin[0],pbz=z-birdOrigin[1];
-    if(pbx> -566&&pbx< -542&&pbz>498&&pbz<518&&pool(pbx,pbz)<1.015)return true;
+    if(pbx> -574&&pbx< -534&&pbz>490&&pbz<526&&pool(pbx,pbz)<1.015)return true;
     x-=ridge[0];z-=ridge[1];
     return abs(x+545)<3&&abs(z+240)<11&&abs(z+240-.37*(x+545))>2.1;
   }
@@ -668,20 +668,20 @@ const Foothills5=(()=>{
     // Ribbed aviary with an open lower gallery and a fine transparent net.
     const roofMat=new T.MeshBasicMaterial({wireframe:true,color:night?0x476457:0x293b36,transparent:true,opacity:.25,depthWrite:false});
     const cage=new T.Mesh(new T.SphereGeometry(1,48,16,0,PI*2,0,PI/2),roofMat);
-    cage.position.set(-554,41,508);cage.scale.set(18,13,17);scene.add(cage);location.parts.push(cage);
-    const point=(a,b)=>[-554+18*cos(a)*cos(b),41+13*sin(b),508+17*sin(a)*cos(b)];
-    for(let i=0;i<16;i++){
-      const a=(i+.5)*PI/8,p=point(a,0);
-      rod([p[0],37,p[2]],p,.115,0x364d46);solid(p[0],p[2],.14);
-      for(let j=0;j<9;j++)rod(point(a,j*PI/18),point(a,(j+1)*PI/18),.076,0x455950);
-      for(const b of [0,.62,1.18])rod(point(a,b),point(a+PI/8,b),.085,0x344a42);
+    cage.position.set(-554,41,508);cage.scale.set(30,18,26);scene.add(cage);location.parts.push(cage);
+    const point=(a,b)=>[-554+30*cos(a)*cos(b),41+18*sin(b),508+26*sin(a)*cos(b)];
+    for(let i=0;i<24;i++){
+      const a=(i+.5)*PI/12,p=point(a,0);
+      rod([p[0],37,p[2]],p,.115,0x364d46);if(trail(p[0],p[2],true)>.45)solid(p[0],p[2],.14);
+      for(let j=0;j<10;j++)rod(point(a,j*PI/20),point(a,(j+1)*PI/20),.076,0x455950);
+      for(const b of [0,.62,1.18])rod(point(a,b),point(a+PI/12,b),.085,0x344a42);
     }
     sign('百 鸟 园',-554,41.14,525.7,4.95,1.21,0,'#f6da9b',green);
     const pond=new T.Mesh(new T.CircleGeometry(1,52),water);
-    pond.position.set(-554,36.77,508);pond.scale.set(10.8,9.8,1);pond.rotation.x=-PI/2;scene.add(pond);location.parts.push(pond);
-    for(let i=0;i<45;i++){
+    pond.position.set(-554,36.77,508);pond.scale.set(17.2,15.2,1);pond.rotation.x=-PI/2;scene.add(pond);location.parts.push(pond);
+    for(let i=0;i<68;i++){
       const a=i*2.4;
-      rock(-554+10.2*cos(a),36.74,508+9.2*sin(a),.37+rand(),.45+rand()*.49,.66);
+      rock(-554+16.6*cos(a),36.74,508+14.8*sin(a),.37+rand(),.45+rand()*.49,.66);
     }
     for(const [x,z] of [[-566,507],[-548,497],[-560,518]]){
       const tree=grow(x,z,6.1,.145);
@@ -693,7 +693,7 @@ const Foothills5=(()=>{
     // Reeds, willow branches and small resting logs on the north side of the pool.
     for(let i=0;i<38;i++){
       const a=i*.111+2.88;
-      const x=-554+10.85*cos(a),z=508+9.86*sin(a);
+      const x=-554+17.4*cos(a),z=508+15.4*sin(a);
       if(i%3===0)bush(x,36.91,z,1.5+rand(),3,season===0);
       for(let j=0;j<6;j++){
         const u=x+rand()-.5,v=z+rand()-.5;
