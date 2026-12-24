@@ -14,7 +14,7 @@ const Foothills5=(()=>{
   // Move whole exhibits as rigid groups. Do not scale animals, rails or visitors.
   // 5.0 targets: shift each exhibit by the same delta as the old 4.0 station
   // -> its target station. gate keeps `zoo`; the aviary gets its own origin.
-  const birdOrigin=[-486,810],giraffeOrigin=[-358,591],monkeyOrigin=[-382,747];
+  const birdOrigin=[-486,810],giraffeOrigin=[-358,591],monkeyOrigin=[-400,789];
   const birdC=[birdOrigin[0]-554,birdOrigin[1]+508];
   const savanna=(x,z)=>[x+giraffeOrigin[0],z+giraffeOrigin[1]];
   const primate=(x,z)=>[x+monkeyOrigin[0],z+monkeyOrigin[1]];

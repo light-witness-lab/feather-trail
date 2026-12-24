@@ -38,7 +38,7 @@ const Dashu5=(()=>{
   // Entrance cameras and gate headings follow the actual first segment of
   // the trail network, not the straight line to the summit. North and west
   // approaches bend around the hill; south joins the avenue first.
-  const gateYaw={22:-Math.PI/4,23:-Math.PI/2,24:2.6770152447639575,36:0,41:0,42:-.28,43:1.22};
+  const gateYaw={22:-Math.PI/4,23:-Math.PI/2,24:2.6770152447639575,36:0,41:0,42:-.28,43:2.69};
   for(const s of stations){
     s.day=note[s.name]||('在'+s.name+'附近慢走，留意林缘和水岸的鸟群。');
     s.night='夜色里沿路慢走，林间有鸮鸣，水边也能听到夜鸟。';
@@ -93,6 +93,18 @@ const Dashu5=(()=>{
     if(WestPark.near(x-wx,z-wz))h=WestPark.grade(x-wx,z-wz,h-westLift)+westLift;
     // 5.0 target DEM already carries the real 0.75x relief; the 4.0 zoo
     // grade forced a fixed 37 m datum and no longer applies after relocation.
+    // Restore that flat datum only for the old gate/forecourt/parking oval
+    // (world rectangles from the 4.0 layout), but leave the relocated monkey
+    // grove on its own 5.0 height. The circle mask blends back into the DEM.
+    {
+      const rd=(cx,cz,hx,hz)=>hypot(max(0,abs(x-cx)-hx),max(0,abs(z-cz)-hz));
+      const dd=min(rd(-506.6,135,80,73),rd(-552.6,222,90,45));
+      if(dd<26){
+        const mdist=hypot(x+568.6,z-291);
+        const leave=smooth((50-mdist)/20);
+        h+=(75.7-h)*smooth((26-dd)/26)*(1-leave);
+      }
+    }
     // Keep only the 百鸟园 pond basin at the relocated exhibit centre.
     {
       const pp=hypot((x-stations[41].x)/10,(z-(stations[41].z-26))/9);
@@ -106,13 +118,13 @@ const Dashu5=(()=>{
     return h;
   }
   const naturalGround=ground;
-  function floor(x,z){if(WestPark.near(x-wx,z-wz)){const y=WestPark.floor(x-wx,z-wz);if(y!==undefined)return y+westLift;}return ground(x,z);}
+  function floor(x,z){if(WestPark.near(x-wx,z-wz)){const y=WestPark.floor(x-wx,z-wz);if(y!==undefined)return y+westLift;}if(zooBridge){const by=zooBridge.heightAt(x,z);if(by!==null)return by;}return ground(x,z);}
   function walkable(x,z){
     if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
     if(basin(x,z,1.012))return false;
-    if(court(x,z)&&KaifuPark.blocked(...campus(x,z)))return false;
+    if(court(x,z)&&KaifuPark.blocked(...campus(x,z))&&trail(x,z,true)>-.05)return false;
     if(WestPark.near(x-wx,z-wz)&&WestPark.blocked(x-wx,z-wz))return false;
-    if(Foothills5.blocked(x-zooDx,z-zooDz))return false;
+    if(Foothills5.blocked(x-zooDx,z-zooDz)&&trail(x,z,true)>-.05)return false;
     if(hypot(x-tower.x,z-tower.z)<tower.stairOut+1.7)return false;
     return true;
   }
@@ -156,6 +168,33 @@ const Dashu5=(()=>{
     const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?clamp(((x-ax)*dx+(z-az)*dz)/l):0;
     return hypot(x-ax-dx*t,z-az-dz*t);
   }
+  // 诺亚方舟观景桥：492 m × 0.75 = 369 m，S 形，单塔斜拉，跨北侧猛兽区。
+  // The centreline joins two real trail vertices: road54[11] and service134[33].
+  const zooBridge=(()=>{
+    const p0=[-786.3,232.66],p1=[-794.17,-104.99],N=60,AM=40;
+    const dx=p1[0]-p0[0],dz=p1[1]-p0[1],L=hypot(dx,dz),nx=-dz/L,nz=dx/L;
+    const h0=ground(p0[0],p0[1]),h1=ground(p1[0],p1[1]);
+    const pts=[],ys=[];let total=0;
+    for(let i=0;i<=N;i++){
+      const t=i/N,off=AM*sin(2*PI*t)*sin(PI*t),x=p0[0]+dx*t+nx*off,z=p0[1]+dz*t+nz*off;
+      pts.push([x,z]);ys.push(h0+(h1-h0)*t+18*Math.pow(sin(PI*t),1.25));
+      if(i){const [qx,qz]=pts[i-1];total+=hypot(x-qx,z-qz)}
+    }
+    function heightAt(x,z){
+      if(x<-850||x>-730||z<-125||z>255)return null;
+      let best=Infinity,level=null;
+      for(let i=1;i<=N;i++){
+        const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz;
+        const tt=l?clamp(((x-a[0])*dx+(z-a[1])*dz)/l):0;
+        const d=hypot(x-a[0]-dx*tt,z-a[1]-dz*tt);
+        if(d<best){best=d;level=ys[i-1]+(ys[i]-ys[i-1])*tt}
+      }
+      return best<=3.1*.5+.12?level:null;
+    }
+    return {pts,ys,width:3.1,total,p0,p1,amplitude:AM,heightAt};
+  })();
+  roads.push({name:'诺亚方舟观景桥',kind:'bridge',width:zooBridge.width,points:zooBridge.pts});
+  network.push(zooBridge.pts);
   const trailGrid=new Map(),edges=[];
   const bucket=(x,z)=>(x>>5)*256+(z>>5);
   for(const r of roads)for(let i=1;i<r.points.length;i++){
@@ -194,7 +233,7 @@ const Dashu5=(()=>{
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
   const big={big:true,v5:true,scale:.75,peak,templeLift,westLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
-    ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,wx,wz,
+    ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,wx,wz,zooBridge,
     stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,relocateBike,cycleBay,
     lavaZ:x=>-256-(x-223)*.38,
