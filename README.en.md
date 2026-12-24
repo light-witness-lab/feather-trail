@@ -134,6 +134,8 @@ The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop
 
 Climb the spiral stairs on the summit TV tower to reach both viewpoints. The [Mount Dashu overview](docs/media/shushan-overview.jpg) is the current 4.0 in-game map with all 44 stops and the latest trail network. The [West Park aerial](docs/media/shushan-wetland.jpg) and poster frames marked **航拍** use a developer camera with a longer draw distance and lighter fog.
 
+**Map scale**　The Mount Dashu map is adapted to game scale, not a proportional real-world map: the north gate–Banbian Street area, the zoo and the West Expansion are shifted for play, and the seven 4.0 stops on the western ridge are game-original trails. See the [map scale notes](docs/dashushan-map.md) (Chinese).
+
 Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 124 species, [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) with black kites and ospreys above the dam, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
 
 | [![Hengpaitou · new map cover: overflow dam, gate and a red kite](docs/media/update-2026-12-24-11-hengpaitou.jpg)](docs/media/update-2026-12-24-11-hengpaitou.jpg) | [![Niujiao Dawei · new map cover: windmill and flower fields](docs/media/update-2026-12-24-12-niujiao.jpg)](docs/media/update-2026-12-24-12-niujiao.jpg) |
