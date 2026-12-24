@@ -1043,7 +1043,7 @@ const ShushanLocal=(()=>{
         }`
     }));
     skyMesh.renderOrder=99;skyMesh.frustumCulled=false;scene.add(skyMesh);
-    if(!compact&&Shushan.big)return yield* DashuScene.assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter});
+    if(!compact&&Shushan.big)return yield* (SHUSHAN5&&typeof Dashu5Scene!=='undefined'?Dashu5Scene:DashuScene).assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter});
     // Keep forest and fern culling at 165 m. Only the bay and its backdrop
     // share this depth curve. Subdivide the large surfaces so interpolation
     // follows the curve and a distant roof cannot sink behind the water.
@@ -3161,4 +3161,5 @@ const ShushanLocal=(()=>{
   return {create,assemble,dayFlock,entranceFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
 })();
 
-const Shushan=typeof Dashu==='undefined'?ShushanLocal:Dashu.expand(ShushanLocal);
+const SHUSHAN5=(()=>{try{return typeof location!=='undefined'&&new URLSearchParams(location.search).get('v')==='5'}catch{return false}})();
+const Shushan=typeof Dashu==='undefined'?ShushanLocal:SHUSHAN5&&typeof Dashu5!=='undefined'?Dashu5.expand(ShushanLocal):Dashu.expand(ShushanLocal);

@@ -1,0 +1,172 @@
+// Dashu 5.0: the 0.75x target world. All metres here are game metres.
+// Stations, roads and lakes come from the 5.0 target; height is the calibrated
+// real 30 m elevation grid scaled by the same 0.75.
+const Dashu5=(()=>{
+  function expand(base){
+  const D=Dashu5Data,{abs,hypot,min,max,cos,sin,PI}=Math;
+  const clamp=t=>max(0,min(1,t));
+  const smooth=t=>clamp(t)**2*(3-2*clamp(t));
+  const {westEdge,east,north,limit}=D.bounds;
+  const peak=D.peak;
+  const H=D.height,COLS=H[0].length,ROWS=H.length;
+  const x0=-2460,x1=1420,z0=-1160,z1=900;
+  function elevation(x,z){
+    const u=clamp((x-x0)/(x1-x0))*(COLS-1),v=clamp((z-z0)/(z1-z0))*(ROWS-1);
+    const i=min(COLS-2,u|0),j=min(ROWS-2,v|0),a=u-i,b=v-j;
+    const r=H[j],q=H[j+1];
+    return r[i]*(1-a)*(1-b)+r[i+1]*a*(1-b)+q[i]*(1-a)*b+q[i+1]*a*b;
+  }
+  const stations=D.stations.map((s,i)=>{
+    const down=Math.atan2(-38.56-s.x,s.z-1.03);
+    return {...s,no:i+1,yaw:i===5?-.95:i===11?-.1:i===23?Math.PI:down,pitch:.045,
+      offset:[0,i%2?-21:38],old:s.old||s.name};
+  });
+  const note={
+    '环山路':'环山路的林荫与坡地交错，慢慢走，留意树梢和路肩的鸟。',
+    '火山瀑':'沿火山瀑林径看玄武岩坡，岩缝和灌木间常有小鸟落脚。',
+    '蜀峰湾':'沿湖岸走，水面、芦苇和树梢都会有鸟；向南接湖畔疏林。',
+    '蜀山之巅':'主峰 213 米。向东看蜀峰湾和合肥天际线，向南是电视塔观景层。',
+    '北门':'从北门的山门进山，沿林荫路接环山路，向西可以登上主峰。',
+    '南门':'从南门沿石阶入山，过了南坡花谷就是南湖栈桥。',
+    '西入口':'从西入口进山，先走林荫道，再沿环山路向西坡的观景台。',
+    '开福寺山门':'穿过山门进入寺院，回望玉兰大道和远处的主峰。',
+    '开福寺观景台':'向西看主峰和电视塔，山下的道路与寺院的屋脊同框。',
+    '合肥野生动物园':'动物园的山门广场接着望江西路，沿路向东可到南门和开福寺。',
+    '大蜀山电视塔':'塔立在主峰南侧，环廊外沿能看见整片森林和城市的屋顶。'
+  };
+  const ascentNames=new Set(['北山口','南坡花谷','西峰云台','大蜀山电视塔','西岭远眺','登山石阶']);
+  for(const s of stations){
+    s.day=note[s.name]||('在'+s.name+'附近慢走，留意林缘和水岸的鸟群。');
+    s.night='夜色里沿路慢走，林间有鸮鸣，水边也能听到夜鸟。';
+    if(ascentNames.has(s.name))s.ascent=s.name==='登山石阶'?'登山石阶':'登山步道';
+  }
+  const rawRoads=D.roads.map(r=>({...r,points:r.pts}));
+  const ring0=rawRoads.find(r=>r.kind==='ring');
+  // ParkRoute grows its main graph by walking out from node zero; the ring
+  // must seed that BFS so the whole connected park joins it.
+  const roads=ring0?[ring0,...rawRoads.filter(r=>r!==ring0)]:rawRoads;
+  const network=roads.map(r=>r.points);
+  const ring=ring0;
+  const route=ring?ring.points.slice():network[0];
+  const bikePaths=roads.filter(r=>['ring','avenue','service'].includes(r.kind)).map(r=>r.points);
+  const lakeData=D.lakes.map(l=>{const o={...l,radial:l.edge,outline:[]};o.edge=a=>edgeOf(o,a);return o});
+  for(const l of lakeData)l.outline=l.radial.map((r,i)=>[l.x+r*cos(i*PI/48),l.z+r*sin(i*PI/48)]);
+  const mainLakeStation=stations[2];
+  const lake=(lakeData.slice().sort((a,b)=>hypot(a.x-mainLakeStation.x,a.z-mainLakeStation.z)-hypot(b.x-mainLakeStation.x,b.z-mainLakeStation.z))[0])||{x:0,z:0,rx:1,rz:1,radial:Array(96).fill(1),y:0};
+  function edgeOf(l,a){
+    let f=((a/(2*PI))%1+1)%1*96,i=f|0,t=f-i;
+    return l.radial[i]*(1-t)+l.radial[(i+1)%96]*t;
+  }
+  function radius(l,x,z){return hypot(x-l.x,z-l.z)/Math.max(.01,edgeOf(l,Math.atan2(z-l.z,x-l.x)));}
+  function basin(x,z,outer=1){
+    for(const l of lakeData){
+      const r=radius(l,x,z);
+      if(r<outer)return l;
+    }
+  }
+  const lakeD=(x,z)=>radius(lake,x,z);
+  // Flat pads and local cut banks give every station a clean landing without
+  // moving it away from its target coordinate. Lake beds sit below the water.
+  function ground(x,z){
+    let h=elevation(x,z);
+    for(const l of lakeData){
+      if(abs(x-l.x)>140||abs(z-l.z)>140)continue;
+      const r=radius(l,x,z);
+      if(r<1.26){
+        const target=l.y-.95;
+        h+=(target-h)*smooth((1.25-r)/.14)*smooth((1.25-r)/.10);
+      }
+    }
+    for(const s of stations){
+      if(abs(x-s.x)>9||abs(z-s.z)>9)continue;
+      const d=hypot(x-s.x,z-s.z);
+      if(d<7.2)h+=(s.H-h)*smooth((7.2-d)/4.6);
+    }
+    return h;
+  }
+  const naturalGround=ground;
+  function floor(x,z){return ground(x,z);}
+  function walkable(x,z){
+    if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
+    if(basin(x,z,1.012))return false;
+    if(hypot(x-tower.x,z-tower.z)<tower.stairOut+1.7)return false;
+    return true;
+  }
+  const board=()=>false;
+  const pierAt=()=>false;
+  const yard=()=>false;
+  const court=()=>false;
+  const campus=(x,z)=>[x,z];
+  const axis=(u,q)=>[u,q];
+  const frontage=(a,o=0)=>[a,o];
+  const bearing=0;
+  const wx=0,wz=0;
+  const zone=(x,z)=>{
+    let k=0,d=Infinity;
+    for(let i=0;i<stations.length;i++){const a=(x-stations[i].x)**2+(z-stations[i].z)**2;if(a<d){d=a;k=i}}
+    return k;
+  };
+  const valley=(x,z)=>-1;
+  // Summit tower. Reuse the mature stair geometry from the local scene; only
+  // translate it and lift it to the 5.0 summit datum.
+  const oldTower=base.tower;
+  const tower={...oldTower,x:stations[11].x-9,z:stations[11].z-1,base:peak,top:peak+18,perch:peak+96,
+    station:{x:stations[11].x-22.5,z:stations[11].z-1,halfX:5.5,halfZ:12}};
+  tower.stairY=a=>oldTower.stairY(a)+peak-base.peak;
+  const pavilion={x:stations[10].x,z:stations[10].z};
+  // Little paths that reach a station which the road survey placed a few
+  // metres off the nearest track. They are part of the walk graph too.
+  function segDist(x,z,ax,az,bx,bz){
+    const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?clamp(((x-ax)*dx+(z-az)*dz)/l):0;
+    return hypot(x-ax-dx*t,z-az-dz*t);
+  }
+  const trailGrid=new Map(),edges=[];
+  const bucket=(x,z)=>(x>>5)*256+(z>>5);
+  for(const r of roads)for(let i=1;i<r.points.length;i++){
+    const [x,z]=r.points[i-1],[u,v]=r.points[i],a=u-x,b=v-z,d=a*a+b*b;
+    if(!d)continue;
+    const e={x,z,a,b,d,width:r.width,stairs:r.kind==='steps'};
+    edges.push(e);
+    for(let k=(min(x,u)-14)>>5;k<=((max(x,u)+14)>>5);k++)for(let j=(min(z,v)-14)>>5;j<=((max(z,v)+14)>>5);j++){
+      const id=k*256+j;if(!trailGrid.has(id))trailGrid.set(id,[]);trailGrid.get(id).push(e);
+    }
+  }
+  function trail(x,z,margin=false,stepsOnly=false){
+    const list=trailGrid.get(bucket(x,z));if(!list)return 100;
+    let d=100;
+    for(const e of list){
+      if(stepsOnly&&!e.stairs)continue;
+      let t=clamp(((x-e.x)*e.a+(z-e.z)*e.b)/e.d);
+      let qx=x-(e.x+t*e.a),qz=z-(e.z+t*e.b);
+      d=min(d,hypot(qx,qz)-(margin?e.width*.5:0));
+    }
+    return d;
+  }
+  function roadClearance(list,x,z){
+    let gap=10;
+    for(const e of list){if(e.stairs)continue;let t=clamp(((x-e.x)*e.a+(z-e.z)*e.b)/e.d);gap=min(gap,hypot(x-(e.x+t*e.a),z-(e.z+t*e.b))-e.width*.5);}
+    return gap;
+  }
+  function carriageGap(x,z){const l=trailGrid.get(bucket(x,z));return l?roadClearance(l,x,z):10;}
+  const anchors={},empty=Object.freeze([]);
+  const forest=()=>anchors.deep??empty;
+  const spots=(id,stop)=>(stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree)??empty;
+  function relocateBike({x,z,yaw,layout}={}){
+    if(![x,z,yaw].every(Number.isFinite))return null;
+    if(x<westEdge||x>east||z<north||z>limit)return {x:stations[22].x,z:stations[22].z,yaw};
+    return {x,z,yaw};
+  }
+  function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
+  const big={big:true,v5:true,scale:.75,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
+    ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,wx,wz,
+    stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
+    spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,relocateBike,cycleBay,
+    lavaZ:x=>-256-(x-223)*.38,
+    get roadMetres(){return this.route.reduce((n,[x,z],i,p)=>i?n+hypot(x-p[i-1][0],z-p[i-1][1]):0,0)}
+  };
+  return new Proxy(base,{get(target,key){
+    return key in big&&!(typeof LiveRoom!=='undefined'&&LiveRoom.self)?big[key]:target[key];
+  }});
+  }
+  return {expand};
+})();

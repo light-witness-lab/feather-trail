@@ -5,7 +5,7 @@
 </defs>
 <rect width="1960" height="1185" fill="#08251f"/>
 <text x="38" y="48" fill="#f7f0d4" font-family="Songti SC, serif" font-size="34" font-weight="900">大蜀山 · 5.0 目标地图</text>
-<text x="38" y="78" fill="#a8c2b2" font-size="15.5">完全对标真实地标 · 统一 0.75× 等比缩小 · 44 站目标坐标 · 主峰 213 m · 仅供方案，未落地</text>
+<text x="38" y="78" fill="#a8c2b2" font-size="15.5">完全对标真实地标 · 统一 0.75× 等比缩小 · 44 站目标坐标 · 主峰 213 m · 本地预览 · 未上线</text>
 <text x="1922" y="48" fill="#ffd166" font-size="17" text-anchor="end" font-weight="700">真实 4.22 × 2.24 km → 游戏 3.17 × 1.68 km</text>
 <text x="1922" y="78" fill="#789a87" font-size="13.5" text-anchor="end">底图：公开地理数据 2026-12-24 · 北朝上 · 主峰为原点</text>
 <g transform="translate(0,88)">
