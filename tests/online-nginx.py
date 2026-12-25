@@ -66,6 +66,7 @@ http {
                 assert r[:2]==(302,expected),(url,r,expected)
                 nxt=get(expected)
                 assert nxt==(200,None,'index.html','current'),(url,nxt)
+            assert get('/?v=4&map=shushan')==(200,None,'index.html','current')
             for script in ['/files.js','/game.js','/web-update.js']:
                 assert get(script+'?v='+version)[2]==script[1:]
                 assert get(script+'?v=abc1234')[2:] == ('web-reload.js','stale')
