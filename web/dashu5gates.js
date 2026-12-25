@@ -314,19 +314,49 @@ const Dashu5Gates=(()=>{
     })();
 
     // ── SOUTH: 望江西路 lane beside 新华学院 ─────────────────────────────
-    // Real photo (2020): no archway. A timber guard booth on a stone base at
-    // the right, a blue pop-up canopy at the left, green iron railings, and
-    // a small sign at the mouth of the narrow climbing lane.
+    // The real south gate is cut into the hillside: high stone banks on both
+    // sides leave only one narrow lane, which climbs immediately behind the
+    // gate. The timber guard booth sits on the right retaining wall and an
+    // overhead name sign spans the lane.
     const gS=gateGroup(S);
     (function southEntry(){
       const g=gS,s=S;
       const trim=lambert({color:0x7d7c72,side:T.DoubleSide});
-      pave(s,'入口前场铺装',-5.4,5.4,3.2,7.8,entryPath,.078,8,4);
-      pave(s,'入口前场边线',-5.4,5.4,7.5,7.8,trim,.094,8,1);
-      pave(s,'入口前场边线',-5.4,-5.12,3.2,7.5,trim,.094,1,4);
-      pave(s,'入口前场边线',5.12,5.4,3.2,7.5,trim,.094,1,4);
-      // Brown timber booth on a stone plinth at the right of the lane.
+      const lane=2.35;
+      pave(s,'入口前场铺装',-lane,lane,.2,10.2,entryPath,.078,4,9);
+      pave(s,'入口前场边线',-lane,lane,9.92,10.2,trim,.094,4,1);
+      pave(s,'入口前场边线',-lane,-lane+.26,.2,9.92,trim,.094,1,8);
+      pave(s,'入口前场边线',lane-.26,lane,.2,9.92,trim,.094,1,8);
+      // "Dam" banks: tall stone retaining walls with planted tops on both
+      // sides of the lane. Only the centre lane is open to walk through.
+      const wallH=1.95,wallD0=-.15,wallD1=10.25,segs=5,segL=(wallD1-wallD0)/segs;
+      const stone=lambert({color:0x888678}),stoneCap=lambert({color:0xb0a892});
+      const hedgeMat=lambert({color:0x526a3d});
+      for(const side of [-1,1]){
+        const outer=side>0?8.15:7.6;
+        const u0=side*lane,u1=side*outer,uMid=(u0+u1)/2,w=Math.abs(u1-u0);
+        for(let k=0;k<segs;k++){
+          const dMid=wallD0+(k+.5)*segL,wg=prop(s,g,uMid,dMid,.078);
+          mesh(new T.BoxGeometry(w,wallH,segL+.10),stone,'南门石挡墙',false,wg).position.y=wallH/2;
+          mesh(new T.BoxGeometry(w+.12,.18,segL+.18),stoneCap,'南门石挡墙压顶',false,wg).position.y=wallH+.09;
+          for(const yy of [.45,.93,1.41])mesh(new T.BoxGeometry(w+.03,.06,.06),stoneCap,'南门石挡墙缝',false,wg).position.y=yy;
+          for(const off of [-segL*.32,0,segL*.32])mesh(new T.BoxGeometry(.12,wallH*.86,.7),stoneCap,'南门石挡墙垛',false,wg).position.set(-side*(w/2-.02),wallH*.43,off);
+          if(!(side>0&&k===2)){
+            mesh(new T.BoxGeometry(w*.9,.4,segL*.86),hedgeMat,'南门挡墙绿篱',false,wg).position.y=wallH+.35;
+            for(const j of [-1,0,1]){
+              const sh=mesh(new T.IcosahedronGeometry(.35+(j+1)*.03,1),lambert({color:j===0?0x6f8a49:0x58743f}),'南门挡墙灌木',false,wg);
+              sh.position.set(j*w*.25,wallH+.66,(j%2?-.36:.28));
+            }
+          }
+        }
+        // Collision: block both ends of the walls so the only way in is the
+        // open centre lane. Nothing is added inside |u|<2.35.
+        for(let u=lane+.42;u<outer+.75;u+=1.02)addObstacle(s,side*u,10.55,.7);
+        for(let d=.3;d<wallD1;d+=1.42)addObstacle(s,side*(lane+.48),d,.58);
+      }
+      // Brown timber booth sitting on the right-hand retaining wall.
       const booth=prop(s,g,5.05,4.45,.078);
+      booth.position.y+=wallH;
       {
         const base=lambert({color:0x8c887b}),wood=lambert({color:0x5a3828}),wood2=lambert({color:0x70462e}),glass=lambert({color:0x1f2d2c}),tileM=lambert({color:0x38403c});
         mesh(new T.BoxGeometry(3.15,.38,2.7),base,'南门岗亭台基',false,booth).position.y=.19;
@@ -349,51 +379,54 @@ const Dashu5Gates=(()=>{
         textPlane(booth,'南门岗亭牌','值班室',-.43,2.97,1.25,1.12,.36,'#f1dfad');
         addObstacle(s,5.05,4.45,2.05);
       }
-      // Blue pop-up canopy at the left (as seen in the actual entrance).
-      const canopy=prop(s,g,-3.9,5.0,.078);
+      // Rustic overhead name sign across the lane: the clear 招牌
+      // 大蜀山国家森林公园 / 南门 · 望江西路.
+      const sign=prop(s,g,0,3.7,.078);
       {
-        const pole=lambert({color:0x343c3e}),blue=lambert({color:0x2c62a3});
-        for(const x of [-1.35,1.35])for(const z of [-1.25,1.25])mesh(new T.CylinderGeometry(.034,.04,2.44,6),pole,'南门蓝棚杆',false,canopy).position.set(x,1.22,z);
-        const top=new T.Mesh(new T.ConeGeometry(2.42,.72,4),blue);top.name='南门蓝色遮阳棚';top.rotation.y=PI/4;top.position.y=2.72;canopy.add(top);
-        for(const sd of [-1,1]){
-          mesh(new T.BoxGeometry(3.06,.17,.055),blue,'南门蓝棚沿',false,canopy).position.set(0,2.4,sd*1.34);
-          mesh(new T.BoxGeometry(.055,.17,2.7),blue,'南门蓝棚沿',false,canopy).position.set(sd*1.51,2.4,0);
+        const wood=lambert({color:0x3f3025}),wood2=lambert({color:0x5a4330}),board=lambert({color:0x173a2f});
+        for(const x of [-2.34,2.34]){
+          mesh(new T.BoxGeometry(.2,4.05,.2),wood,'南门标识柱',false,sign).position.set(x,2.025,0);
+          mesh(new T.BoxGeometry(.34,.22,.34),wood2,'南门标识柱帽',false,sign).position.set(x,4.12,0);
+          mesh(new T.BoxGeometry(.4,.22,.4),wood2,'南门标识柱础',false,sign).position.set(x,.11,0);
         }
-        mesh(new T.BoxGeometry(1.6,.08,.72),lambert({color:0x9a8a6e}),'南门临时服务桌',false,canopy).position.set(0,.82,.15);
-        for(const x of [-.68,.68])mesh(new T.BoxGeometry(.08,.8,.6),pole,'南门临时服务桌腿',false,canopy).position.set(x,.4,.15);
-        addObstacle(s,-3.9,5.0,1.75);
-      }
-      // Green iron railing along the left shoulder of the lane.
-      const rail=prop(s,g,-2.82,1.9,.078);
-      {
-        const green=lambert({color:0x2d5b46});
-        for(let k=0;k<7;k++)mesh(new T.BoxGeometry(.055,1.28,.055),green,'南门绿色铁栅',false,rail).position.set(0,.72,-1.2+k*.4);
-        for(const y of [.14,1.3])mesh(new T.BoxGeometry(.07,.06,2.7),green,'南门绿色铁栅横梁',false,rail).position.y=y;
-        addObstacle(s,-2.82,1.9,.35);
-      }
-      // South gate name board at the left of the approach.
-      const sign=prop(s,g,-3.4,7.45,.078);
-      sign.scale.setScalar(.86);
-      {
-        const wood=lambert({color:0x45372a});
-        for(const x of [-1.0,1.0])mesh(new T.BoxGeometry(.13,2.25,.13),wood,'南门标识柱',false,sign).position.set(x,1.125,0);
-        mesh(new T.BoxGeometry(2.55,1.0,.15),lambert({color:0x173a2f}),'南门标识牌',false,sign).position.y=1.92;
-        const c=document.createElement('canvas');c.width=768;c.height=320;const q=c.getContext('2d');
-        q.fillStyle='#173a2f';q.fillRect(0,0,768,320);q.strokeStyle='#c4a361';q.lineWidth=6;q.strokeRect(7,7,754,306);
+        mesh(new T.BoxGeometry(5.1,.98,.16),board,'南门标识牌',false,sign).position.y=3.48;
+        mesh(new T.BoxGeometry(5.28,.12,.24),wood2,'南门标识牌檐',false,sign).position.y=4.02;
+        const c=document.createElement('canvas');c.width=1024;c.height=208;const q=c.getContext('2d');
+        q.fillStyle='#173a2f';q.fillRect(0,0,1024,208);q.strokeStyle='#c4a361';q.lineWidth=7;q.strokeRect(9,9,1006,190);
         q.textAlign='center';q.textBaseline='middle';q.fillStyle='#f4e1a9';
-        q.font='bold 122px "Kaiti SC","STKaiti","Songti SC",serif';q.fillText('南 门',384,126);
-        q.font='38px sans-serif';q.fillStyle='#cbd8c3';q.fillText('大蜀山国家森林公园 · 望江西路',384,244,690);
+        q.font='bold 92px "Kaiti SC","STKaiti","Songti SC",serif';q.fillText('大蜀山国家森林公园',512,86,945);
+        q.font='bold 46px sans-serif';q.fillStyle='#d2dcc8';q.fillText('南 门  ·  望 江 西 路',512,162,800);
         const mat=new T.MeshBasicMaterial({map:texture(c)});
-        const pl=mesh(new T.PlaneGeometry(2.38,.92),mat,'南门标识牌面',false,sign);pl.position.set(0,1.92,.082);
-        const bk=pl.clone();bk.rotation.y=PI;bk.position.z=-.082;sign.add(bk);
-        addObstacle(s,-3.4,7.45,.8);
+        const pl=mesh(new T.PlaneGeometry(4.92,.90),mat,'南门标识牌面',false,sign);pl.position.set(0,3.48,.086);
+        const bk=pl.clone();bk.rotation.y=PI;bk.position.z=-.086;sign.add(bk);
+        for(const x of [-2.34,2.34])addObstacle(s,x,3.7,.38);
       }
-      lamp(s,g,-5.5,6.5);lamp(s,g,6.35,7.4);
-      bench(s,g,3.25,2.25,-PI/2);bin(s,g,2.95,6.35);
-      // Dense tree edge close to the lane; the real south gate is tucked into
-      // the canopy rather than standing in a cleared square.
+      // Dense tree edge rising above the banks (trunks hidden by the walls).
       for(const [u,d,h,r] of [[-7.3,2.1,10.5,.24],[7.5,10.5,11,.24],[-7.5,10.9,10.5,.24],[6.9,12.2,11,.24],[-7.8,13.0,11,.24],[8.0,3.8,9.7,.21]]){
         const q=place(s,u,d);grow(q[0],q[1],h,r);
+      }
+      // Real south gate immediately climbs: stone steps follow the 5.0 uphill
+      // road (data elevation stays untouched), with simple metal rails.
+      {
+        const stepMat=lambert({color:0xb6ab93}),stepEdge=lambert({color:0x7f796c}),railMat=lambert({color:0x2d3b36});
+        for(let k=0;k<28;k++){
+          const d=-2.7-k*.56,u=max(0,(k*.56-5.6)*.052),q=place(s,u,d),rel=ground(q[0],q[1])-gateY(s);
+          mesh(new T.BoxGeometry(3.55,.16,.60),stepMat,'南门登山石阶',false,g).position.set(u,rel+.045,d);
+          mesh(new T.BoxGeometry(3.55,.07,.10),stepEdge,'南门登山石阶沿',false,g).position.set(u,rel+.14,d-.27);
+        }
+        for(const side of [-1,1]){
+          let prev=null;
+          for(let k=0;k<10;k++){
+            const d=-3.0-k*1.72,u=side*1.86,q=place(s,u,d),rel=ground(q[0],q[1])-gateY(s);
+            mesh(new T.BoxGeometry(.075,.95,.075),railMat,'南门登山扶手柱',false,g).position.set(u,rel+.48,d);
+            if(prev){
+              const dy=rel-prev.rel,dz=d-prev.d,L=Math.hypot(dy,dz);
+              const rail=mesh(new T.BoxGeometry(.055,.055,L+.12),railMat,'南门登山扶手',false,g);
+              rail.position.set(u,(prev.rel+rel)/2+.83,(prev.d+d)/2);rail.rotation.x=Math.atan2(-dy,dz);
+            }
+            prev={d,rel};
+          }
+        }
       }
       if(night){const warm=new T.PointLight(0xffc98a,30,22,1.9);warm.name='入口暖光';warm.position.set(0,4.1,6.0);g.add(warm);}
     })();

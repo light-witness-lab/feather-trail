@@ -1034,23 +1034,66 @@ const Dashu5Scene=(()=>{
         const hp=mesh(new T.PlaneGeometry(.42,.42),new T.MeshBasicMaterial({map:texture(hc)}),'西扩 · 高程牌',false,g);hp.position.set(1.28,1.72,0);
         const hback=hp.clone();hback.rotation.y=Math.PI;g.add(hback);
       }
-      // 祥云广场: a small round paved terrace at the junction, with a stele.
+      // 祥云广场：西扩主入口的游客广场。石铺圆场、游客服务木屋、
+      // 花池、坐凳和灯柱都避开步道；它现在是西扩最明确的到达节点。
       {
-        const st=stations[25],py=ground(st.x,st.z)+.055;
-        const pad=mesh(new T.CylinderGeometry(3.9,4.05,.12,30),slate,'祥云广场 · 石台',false);pad.position.set(st.x,py,st.z);
-        const rim=mesh(new T.TorusGeometry(3.92,.09,6,30),lambert({color:0xc2a66e}),'祥云广场 · 石缘',false);rim.rotation.x=PI/2;rim.position.set(st.x,py+.07,st.z);
-        const step=mesh(new T.CylinderGeometry(4.35,4.5,.06,30),cream,'祥云广场 · 台阶',false);step.position.set(st.x,py-.04,st.z);
-        const sxx=st.x+3.15,szz=st.z+.6,sy0=ground(sxx,szz),sg=new T.Group();sg.position.set(sxx,sy0,szz);sg.rotation.y=Math.atan2(st.x-sxx,st.z-szz);scene.add(sg);
-        const stele=mesh(new T.BoxGeometry(.95,1.75,.38),lambert({color:0xc6bfa7}),'祥云广场 · 石碑',false,sg);stele.position.set(0,.86,0);
+        const st=stations[25],cy=ground(st.x,st.z);
+        const pad=mesh(new T.CylinderGeometry(5.2,5.38,.13,40),slate,'祥云广场 · 石台',false);pad.position.set(st.x,cy+.065,st.z);
+        const step=mesh(new T.CylinderGeometry(5.7,5.92,.07,40),cream,'祥云广场 · 台阶',false);step.position.set(st.x,cy-.025,st.z);
+        const ringMat=lambert({color:0xc2a66e});
+        const rim=mesh(new T.TorusGeometry(5.2,.085,6,40),ringMat,'祥云广场 · 石缘',false);rim.rotation.x=PI/2;rim.position.set(st.x,cy+.142,st.z);
+        for(const r of [1.6,3.5]){const rr=mesh(new T.TorusGeometry(r,.035,5,36),ringMat,'祥云广场 · 铺装环',false);rr.rotation.x=PI/2;rr.position.set(st.x,cy+.137,st.z);}
+        const safe=(x,z,m=1.2)=>S.trail(x,z,true)>m&&S.walkable(x,z)&&!S.board(x,z);
+        const sxx=st.x+4.25,szz=st.z+.85,sy0=cy+.13,sg=new T.Group();sg.position.set(sxx,sy0,szz);sg.rotation.y=Math.atan2(st.x-sxx,st.z-szz);scene.add(sg);
+        mesh(new T.BoxGeometry(1.05,1.95,.42),lambert({color:0xc6bfa7}),'祥云广场 · 石碑',false,sg).position.y=1.0;
+        mesh(new T.BoxGeometry(1.3,.22,.62),slate,'祥云广场 · 石碑座',false,sg).position.y=.11;
         const sc=document.createElement('canvas');sc.width=128;sc.height=420;const sq=sc.getContext('2d');sq.fillStyle='#f2e5bc';sq.fillRect(0,0,128,420);sq.fillStyle='#3d2d22';sq.font='bold 62px serif';sq.textAlign='center';sq.textBaseline='middle';['祥','云','广','场'].forEach((ch,j)=>sq.fillText(ch,64,70+j*91));
-        const sp=mesh(new T.PlaneGeometry(.55,1.55),new T.MeshBasicMaterial({map:texture(sc)}),'祥云广场 · 石碑字',false,sg);sp.position.set(0,.9,.215);
-        const sb=sp.clone();sb.position.z=-.215;sb.rotation.y=Math.PI;sg.add(sb);
-        const benchAt=(bx,bz,ang)=>{
-          const bg=new T.Group();bg.position.set(bx,ground(bx,bz),bz);bg.rotation.y=ang;scene.add(bg);
-          const seat=mesh(new T.BoxGeometry(1.65,.12,.45),wood,'祥云广场 · 长凳',false,bg);seat.position.y=.48;
-          for(const lx of [-.62,.62]){const leg=mesh(new T.BoxGeometry(.12,.46,.36),slate,'祥云广场 · 长凳腿',false,bg);leg.position.set(lx,.23,0);}
-        };
-        benchAt(st.x-2.6,st.z+2.8,.55);benchAt(st.x+2.2,st.z-2.9,-.8);
+        const sp=mesh(new T.PlaneGeometry(.61,1.72),new T.MeshBasicMaterial({map:texture(sc)}),'祥云广场 · 石碑字',false,sg);sp.position.set(0,1.02,.217);
+        const sb=sp.clone();sb.position.z=-.217;sb.rotation.y=Math.PI;sg.add(sb);
+        for(const a of [.2,1.55,2.75,3.9,5.15]){
+          const bx=st.x+cos(a)*4.05,bz=st.z+sin(a)*4.05;
+          if(!safe(bx,bz,.1))continue;
+          const bg=new T.Group();bg.position.set(bx,sy0,bz);bg.rotation.y=Math.atan2(st.x-bx,st.z-bz);scene.add(bg);
+          mesh(new T.BoxGeometry(1.7,.12,.45),wood,'祥云广场 · 长凳',false,bg).position.y=.48;
+          for(const lx of [-.62,.62])mesh(new T.BoxGeometry(.12,.46,.36),slate,'祥云广场 · 长凳腿',false,bg).position.set(lx,.23,0);
+        }
+        const pet=[0xe86f83,0xf3cf78,0xf1eee0,0xb686c7,0xe59a5e];
+        for(const a of [.85,2.1,3.35,4.55,5.75]){
+          const fx=st.x+cos(a)*4.55,fz=st.z+sin(a)*4.55;
+          if(!safe(fx,fz,.1))continue;
+          mesh(new T.CylinderGeometry(.62,.5,.42,10),slate,'祥云广场 · 花池',false).position.set(fx,cy+.26,fz);
+          for(let k=0;k<6;k++){const fl=mesh(new T.IcosahedronGeometry(.19+(k%3)*.035,0),lambert({color:pet[k%pet.length]}),'祥云广场 · 花境',false);fl.position.set(fx+(k-2.5)*.16,cy+.58+(k%2)*.08,fz+((k*3)%5-2)*.12);}
+        }
+        for(const a of [.5,2.15,3.6,5.4]){
+          const lx=st.x+cos(a)*5.35,lz=st.z+sin(a)*5.35;
+          if(!safe(lx,lz,.2))continue;
+          mesh(new T.CylinderGeometry(.06,.085,2.4,8),lambert({color:0x2d3530}),'祥云广场 · 灯柱',false).position.set(lx,cy+1.3,lz);
+          mesh(new T.SphereGeometry(.17,8,6),lambert({color:0xffdd9c,emissive:night?0x80511e:0x4b361b}),'祥云广场 · 灯',false).position.set(lx,cy+2.56,lz);
+        }
+        let cab=null;
+        outer: for(const rad of [8.0,8.7,9.4,10.1])for(let k=0;k<24;k++){
+          const a=(k+.37)/24*2*PI,px=st.x+cos(a)*rad,pz=st.z+sin(a)*rad;
+          if(safe(px,pz,3.0)&&safe(st.x+cos(a)*(rad-2.7),st.z+sin(a)*(rad-2.7),1.2)){cab={x:px,z:pz,a};break outer}
+        }
+        if(cab){
+          const cg=new T.Group();cg.position.set(cab.x,ground(cab.x,cab.z),cab.z);cg.rotation.y=Math.atan2(st.x-cab.x,st.z-cab.z);scene.add(cg);
+          const wallM=lambert({color:0x594633}),trimM=lambert({color:0x3c2d22}),roofM=lambert({color:0x3b4a44}),glass=lambert({color:0x203234});
+          mesh(new T.BoxGeometry(4.35,.35,3.05),slate,'祥云广场 · 服务木屋台基',false,cg).position.y=.175;
+          mesh(new T.BoxGeometry(3.95,2.55,2.7),wallM,'祥云广场 · 服务木屋',false,cg).position.y=1.62;
+          for(const x of [-1.85,1.85])for(const z of [-1.3,1.3])mesh(new T.BoxGeometry(.16,2.7,.16),trimM,'祥云广场 · 木屋柱',false,cg).position.set(x,1.62,z);
+          for(const y of [.7,1.35,2.57])mesh(new T.BoxGeometry(4.02,.075,2.77),trimM,'祥云广场 · 木屋木线',false,cg).position.y=y;
+          for(const x of [-.92,.92]){
+            mesh(new T.BoxGeometry(1.45,.9,.07),glass,'祥云广场 · 木屋窗',false,cg).position.set(x,1.92,1.36);
+            for(const dx of [-.72,0,.72])mesh(new T.BoxGeometry(.06,.92,.08),trimM,'祥云广场 · 木屋窗棂',false,cg).position.set(x+dx,1.92,1.39);
+            mesh(new T.BoxGeometry(1.55,.11,.25),trimM,'祥云广场 · 木屋窗台',false,cg).position.set(x,1.43,1.44);
+          }
+          mesh(new T.BoxGeometry(.86,1.95,.07),trimM,'祥云广场 · 木屋门',false,cg).position.set(0,1.28,1.37);
+          for(const sd of [-1,1]){const sl=mesh(new T.BoxGeometry(4.75,.18,1.95),roofM,'祥云广场 · 服务木屋瓦顶',false,cg);sl.position.set(0,3.33,sd*.79);sl.rotation.x=sd*.42;}
+          mesh(new T.BoxGeometry(4.85,.22,.3),roofM,'祥云广场 · 服务木屋屋脊',false,cg).position.y=3.85;
+          const bc=document.createElement('canvas');bc.width=768;bc.height=190;const bq=bc.getContext('2d');bq.fillStyle='#173a2f';bq.fillRect(0,0,768,190);bq.strokeStyle='#c4a361';bq.lineWidth=6;bq.strokeRect(5,5,758,180);bq.textAlign='center';bq.textBaseline='middle';bq.fillStyle='#f4e1a9';bq.font='bold 72px sans-serif';bq.fillText('西扩景区 · 游客服务',384,76,710);bq.font='35px sans-serif';bq.fillStyle='#c5d3bf';bq.fillText('祥云广场  ·  咨询 / 导览 / 饮水',384,145,700);
+          const bm=mesh(new T.PlaneGeometry(2.75,.68),new T.MeshBasicMaterial({map:texture(bc)}),'祥云广场 · 服务木屋招牌',false,cg);bm.position.set(0,2.93,1.42);
+          obstacles.push({x:cab.x,z:cab.z,r:2.7});
+        }
       }
       // Flower drifts for 月季园 / 桃花岛 / 樱花路 / 枫林路, placed only where
       // they do not encroach on the official trail (trail(margin=true) < 0).
@@ -1064,10 +1107,48 @@ const Dashu5Scene=(()=>{
         }
         return made;
       };
-      plant(15,26,11,true,0);       // 月季园
-      plant(27,22,12,true,0);       // 桃花岛
       plant(28,28,14,true,0);       // 樱花路
       plant(33,16,12,true,0);       // 枫林路
+      // 月季园：多色月季花丛沿环路散布，取代原先的黄色灌木点。
+      {
+        const st=stations[15],cols=[0xd84f64,0xed7f8d,0xf4b7c1,0xf0d079,0xffffff,0xc878ad],blooms=[];
+        for(let k=0;k<300;k++){
+          const a=k*2.399,rr=4.2+10.5*((k*17)%29)/28,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
+          if(S.trail(x,z,true)<1.05||!S.walkable(x,z)||S.board(x,z))continue;
+          const y=ground(x,z);
+          bush(x,y,z,.65+.3*((k*5)%7)/6,3,false);
+          for(let j=0;j<4;j++){
+            const aa=j*1.571+k*.47,rd=.18+.25*((k*3)%5)/4;
+            blooms.push([x+cos(aa)*rd,y+.55+.12*((k+j)%3)/2,z+sin(aa)*rd,.085+.035*((k+j)%3),cols[(k+j*2)%cols.length]]);
+          }
+        }
+        if(blooms.length){
+          const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),lambert({color:0xffffff}),blooms.length);
+          im.name='月季园 · 月季花丛';const dm=new T.Object3D(),col=new T.Color();
+          blooms.forEach((b,i)=>{dm.position.set(b[0],b[1],b[2]);dm.scale.setScalar(b[3]);dm.rotation.set(0,i*.9,0);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);im.setColorAt(i,col.setHex(b[4]));});
+          im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);
+        }
+      }
+      // 桃花岛：绕湖的桃花林（粉花树冠 + 深色树干），替换原来稀疏的黄灌木。
+      {
+        const st=stations[27],tr=[],cr=[],pinks=[0xf1afbd,0xf6c5cf,0xe998ae,0xf8d4d9];
+        for(let k=0;k<90;k++){
+          const a=k*2.399,rr=7.2+14*((k*13)%23)/22,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
+          if(S.trail(x,z,true)<1.3||!S.walkable(x,z)||S.board(x,z))continue;
+          const y=ground(x,z),h=2.8+1.0*((k*5)%6)/5;
+          tr.push([x,y+h/2,z,h]);
+          for(let j=0;j<4;j++){
+            const aa=j*1.571+k*.4,rd=.55+.3*((k+j)%3)/2;
+            cr.push([x+cos(aa)*rd,y+h+.1+.25*((k+j)%2),z+sin(aa)*rd,.58+.25*((k+j)%4)/3,pinks[(k+j)%pinks.length]]);
+          }
+        }
+        if(tr.length){
+          const ti=new T.InstancedMesh(new T.CylinderGeometry(.16,.25,1,6),lambert({color:0x5a4130}),tr.length);ti.name='桃花岛 · 桃树';const dm=new T.Object3D();
+          tr.forEach((t,i)=>{dm.position.set(t[0],t[1],t[2]);dm.scale.set(1,t[3],1);dm.rotation.set(0,i*.8,0);dm.updateMatrix();ti.setMatrixAt(i,dm.matrix);});ti.instanceMatrix.needsUpdate=true;scene.add(ti);
+          const ci=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),lambert({color:0xffffff}),cr.length);ci.name='桃花岛 · 花冠';const cm=new T.Object3D(),col=new T.Color();
+          cr.forEach((c,i)=>{cm.position.set(c[0],c[1],c[2]);cm.scale.setScalar(c[3]);cm.rotation.set(0,i*.7,0);cm.updateMatrix();ci.setMatrixAt(i,cm.matrix);ci.setColorAt(i,col.setHex(c[4]));});ci.instanceMatrix.needsUpdate=true;if(ci.instanceColor)ci.instanceColor.needsUpdate=true;scene.add(ci);
+        }
+      }
       // Two timber pond-side decks (北塘 / 南塘), with a low rail and a bench.
       for(const i of [34,35]){
         const st=stations[i],fw=[sin(st.yaw),-cos(st.yaw)],rt=[cos(st.yaw),sin(st.yaw)];
@@ -1081,16 +1162,39 @@ const Dashu5Scene=(()=>{
           break;
         }
       }
-      // 苇荡渔音: a reedy patch and a simple visitor marker where the map says wetland.
+      // 苇荡渔音：密一点的芦苇丛、香蒲穗和一块临水观鸟木台，取代稀疏绿锥。
       {
-        const st=stations[19],rng=(n)=>((Math.imul(n,1103515245)+12345)>>>0)/4294967296;
-        const reedGeo=new T.ConeGeometry(.06,1.35,5);const reedMat=lambert({color:0x899a56});const reeds=[];
-        for(let k=0;k<90;k++){
-          const a=k*2.399,rr=3.5+rng(k)*8.5,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
-          if(S.trail(x,z,true)<.3||!S.walkable(x,z)||S.board(x,z))continue;
-          reeds.push([x,ground(x,z)+.68,z]);
+        const st=stations[19],rng=n=>((Math.imul(n,1103515245)+12345)>>>0)/4294967296;
+        const stalks=[],heads=[];
+        for(let k=0;k<420;k++){
+          const a=k*2.399,rr=3.4+rng(k)*14,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
+          if(S.trail(x,z,true)<.75||!S.walkable(x,z)||S.board(x,z))continue;
+          const hh=1.05+rng(k+7)*1.05;
+          stalks.push([x,ground(x,z)+hh/2,z,hh]);
+          if(k%3===0)heads.push([x,ground(x,z)+hh+.09,z]);
         }
-        if(reeds.length){const im=new T.InstancedMesh(reedGeo,reedMat,reeds.length);im.name='苇荡渔音 · 芦苇';const dm=new T.Object3D();reeds.forEach((p,i)=>{dm.position.set(p[0],p[1],p[2]);dm.scale.set(1,.72+(i%5)*.12,1);dm.rotation.set(0,i*1.7,.07*((i%3)-1));dm.updateMatrix();im.setMatrixAt(i,dm.matrix)});im.instanceMatrix.needsUpdate=true;scene.add(im);}
+        const si=new T.InstancedMesh(new T.CylinderGeometry(.025,.04,1,5),lambert({color:0x8d9b56}),stalks.length);si.name='苇荡渔音 · 芦苇';const sm=new T.Object3D();
+        stalks.forEach((p,i)=>{sm.position.set(p[0],p[1],p[2]);sm.scale.set(1,p[3],1);sm.rotation.set(0,i*1.7,.07*((i%3)-1));sm.updateMatrix();si.setMatrixAt(i,sm.matrix);});si.instanceMatrix.needsUpdate=true;scene.add(si);
+        if(heads.length){
+          const hi=new T.InstancedMesh(new T.CylinderGeometry(.065,.05,.42,6),lambert({color:0x5d4430}),heads.length);hi.name='苇荡渔音 · 香蒲穗';const hm=new T.Object3D();
+          heads.forEach((p,i)=>{hm.position.set(p[0],p[1],p[2]);hm.rotation.set(0,i*1.3,.12*((i%3)-1));hm.updateMatrix();hi.setMatrixAt(i,hm.matrix);});hi.instanceMatrix.needsUpdate=true;scene.add(hi);
+        }
+        let spot=null;
+        for(const rr of [5.8,6.8,7.8,8.8])for(let k=0;k<16;k++){
+          const a=(k+.4)/16*2*PI,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
+          if(S.trail(x,z,true)>2.2&&S.walkable(x,z)&&!S.board(x,z)&&S.trail(x+cos(a)*1.4,z+sin(a)*1.4,true)>1){spot={x,z,a};break}
+          if(spot)break;
+        }
+        if(spot){
+          const g=new T.Group();g.position.set(spot.x,ground(spot.x,spot.z),spot.z);g.rotation.y=Math.atan2(st.x-spot.x,st.z-spot.z);scene.add(g);
+          mesh(new T.BoxGeometry(2.8,.16,2.2),wood,'苇荡渔音 · 观鸟木台',false,g).position.y=.1;
+          for(const x of [-1.25,1.25])mesh(new T.BoxGeometry(.12,.5,.12),wood,'苇荡渔音 · 木台柱',false,g).position.set(x,.35,1.0);
+          mesh(new T.BoxGeometry(2.75,.12,.14),wood,'苇荡渔音 · 木台栏',false,g).position.set(0,.67,1.0);
+          for(const x of [-1.0,1.0])mesh(new T.BoxGeometry(.12,.42,.12),wood,'苇荡渔音 · 木台栏柱',false,g).position.set(x,.47,-.8);
+          mesh(new T.BoxGeometry(2.2,.1,.12),wood,'苇荡渔音 · 木台栏',false,g).position.set(0,.7,-.8);
+          mesh(new T.BoxGeometry(1.55,.11,.4),cream,'苇荡渔音 · 观鸟凳',false,g).position.set(0,.5,-.35);
+          obstacles.push({x:spot.x,z:spot.z,r:1.4});
+        }
       }
     }
     // 5.0 动物园的“大骨架”：诺亚方舟观景桥（492 m×0.75≈369 m），

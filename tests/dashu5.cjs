@@ -20,8 +20,10 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       const features={};
       for(const n of ['入口前场铺装','入口须知','入口花境','入口灯座','入口主标识','入口服务亭牌',
         '北门牌坊','北门牌坊题字','雪霁山庄匾','半边街牌','北门石球',
-        '南门岗亭墙','南门蓝色遮阳棚','南门绿色铁栅','南门标识牌面','南门岗亭牌',
-        '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口绿色围栏柱'])features[n]=0;
+        '南门岗亭墙','南门蓝色遮阳棚','南门绿色铁栅','南门石挡墙','南门登山石阶','南门登山扶手',
+        '南门标识牌面','南门岗亭牌',
+        '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口绿色围栏柱',
+        '祥云广场 · 服务木屋','祥云广场 · 花池','月季园 · 月季花丛','桃花岛 · 花冠','苇荡渔音 · 芦苇','苇荡渔音 · 观鸟木台'])features[n]=0;
       World.field.scene.traverse(o=>{if(o.name in features)features[o.name]++});
       for(let i=0;i<S.stations.length;i++){
         const s=S.stations[i],f=S.floor(s.x,s.z),t=S.trail(s.x,s.z,true);
@@ -87,10 +89,14 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.ok(data.features['雪霁山庄匾']>=2,'雪霁山庄 plaque');
     assert.ok(data.features['半边街牌']>=1,'半边街 shopfront');
     assert.equal(data.features['北门石球'],4);
-    // South is the real narrow lane: timber booth, blue canopy, green rail, sign.
+    // South is a narrow climbing lane flanked by high stone banks, with the
+    // booth on the right retaining wall and a name sign over the lane.
     assert.equal(data.features['南门岗亭墙'],1);
-    assert.ok(data.features['南门蓝色遮阳棚']>=1);
-    assert.ok(data.features['南门绿色铁栅']>=3);
+    assert.equal(data.features['南门蓝色遮阳棚'],0,'park-style canopy removed');
+    assert.equal(data.features['南门绿色铁栅'],0,'old open rail removed');
+    assert.ok(data.features['南门石挡墙']>=10,'stone banks flank both sides');
+    assert.ok(data.features['南门登山石阶']>=24,'stone stairs climb behind the gate');
+    assert.ok(data.features['南门登山扶手']>=16,'stair handrails');
     assert.ok(data.features['南门标识牌面']>=2);
     assert.ok(data.features['南门岗亭牌']>=1);
     // West is the real 大蜀山西出入口: blue tree sign, round kiosk, gate booth,
@@ -101,9 +107,17 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.ok(data.features['西入口门亭']>=1);
     assert.ok(data.features['西入口道闸']>=1);
     assert.ok(data.features['西入口绿色围栏柱']>=4);
+    // West-expansion upgrades: 祥云广场 visitor cabin/planters, rose garden,
+    // peach blossom grove and the reed-wetland viewing deck.
+    assert.ok(data.features['祥云广场 · 服务木屋']>=1,'祥云广场 visitor cabin');
+    assert.ok(data.features['祥云广场 · 花池']>=1,'祥云广场 flower beds');
+    assert.ok(data.features['月季园 · 月季花丛']>=1,'月季园 rose clusters');
+    assert.ok(data.features['桃花岛 · 花冠']>=1,'桃花岛 blossom crowns');
+    assert.ok(data.features['苇荡渔音 · 芦苇']>=1,'苇荡渔音 reeds');
+    assert.ok(data.features['苇荡渔音 · 观鸟木台']>=1,'苇荡渔音 viewing deck');
     assert.ok(data.features['入口前场铺装']>=3,'forecourt paving at three entrances');
     assert.ok(data.features['入口须知']>=4,'notice boards remain at north and west');
-    assert.ok(data.features['入口灯座']>=8,'entrance lamps');
+    assert.ok(data.features['入口灯座']>=6,'entrance lamps');
     assert.ok(data.features['入口花境']>=1,'entrance flower beds');
     assert.equal(data.features['入口主标识'],0,'invented main sign removed');
     assert.equal(data.features['入口服务亭牌'],0,'invented kiosk removed');

@@ -157,7 +157,7 @@ const Dashu5=(()=>{
         h+=(75.7-h)*smooth((26-dd)/26)*(1-leave);
       }
     }
-    // 南门山门后移 15m 留出前场广场，仍与望江西路边的服务路相接。
+    // 南门落回望江西路边的原门位，高程与 5.0 栅格一致（57.5 m）。
     {
       const d=hypot(x-southGate.x,z-southGate.z);
       if(d<12)h+=(southGate.y-h)*smooth((12-d)/5);
