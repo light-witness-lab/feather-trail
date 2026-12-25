@@ -25,6 +25,10 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口绿色围栏柱',
         '祥云广场 · 服务木屋','祥云广场 · 花池','月季园 · 月季花丛','桃花岛 · 花冠','苇荡渔音 · 芦苇','苇荡渔音 · 观鸟木台'])features[n]=0;
       World.field.scene.traverse(o=>{if(o.name in features)features[o.name]++});
+      const oldWest={};
+      for(const n of ['西扩湿地','木栈道桥面','祥云广场亲水栈道','桃花岛木栈道','祥云广场小木屋']){
+        oldWest[n]=0;World.field.scene.traverse(o=>{if(o.name===n)oldWest[n]++});
+      }
       for(let i=0;i<S.stations.length;i++){
         const s=S.stations[i],f=S.floor(s.x,s.z),t=S.trail(s.x,s.z,true);
         out.push({x:s.x,z:s.z,H:s.H,f,w:S.walkable(s.x,s.z),zone:S.zone(s.x,s.z),t,c:ParkRoute.clear(s.x,s.z,.24)});
@@ -59,6 +63,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         names:S.stations.slice(12,20).map(s=>s.name),bad,ntree,canopy,ferns,
         route:+S.roadMetres.toFixed(0),bounds:[S.westEdge,S.bank(0),S.north,S.limit],tower:S.tower.x+','+S.tower.z,
         walked:{steps,stalled,stopped:steps>=q.length-1},shuttleBad,rideBad,
+        towerGap:+(S.tower.base-S.floor(S.tower.x,S.tower.z)).toFixed(2),oldWest,
         start,entrance,spawnPlan:!!spawnPlan,spawnClear:World.clear(entrance.x,entrance.z,.35),features,
         spawns,gatesH:S.gateSites.map(g=>+S.floor(g.x,g.z).toFixed(1)),
         gates:S.gateSites.length,avenue:S.roads.find(r=>r.name==='北门入口大道')?.width,
@@ -75,6 +80,10 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     for(const s of data.out){assert.ok(s.w&&s.zone!=null&&s.c&&Math.abs(s.f-s.H)<.15);assert.ok(s.t<2);}
     for(let i=0;i<44;i++)assert.ok(data.out[i].zone===i,i);
     assert.ok(data.tower);assert.ok(data.bounds[1]-data.bounds[0]===3880);
+    // TV tower/service hall now sit on the 5.0 211 m pad, not the old 213 m
+    // (4.0 262 m) datum; the 4.0 WestPark lake/boardwalk overlay is gone.
+    assert.equal(data.towerGap,0,'TV tower base sits on the ground');
+    for(const [k,v] of Object.entries(data.oldWest))assert.equal(v,0,k+' old 4.0 WestPark leftover');
     assert.equal(data.start.entrance,22);
     assert.ok(Math.hypot(data.start.x-data.entrance.x,data.start.z-data.entrance.z)<.05,'default spawn is the forecourt entrance');
     assert.ok(Math.abs(data.start.yaw-data.entrance.yaw)<.001,'default spawn faces the gate');

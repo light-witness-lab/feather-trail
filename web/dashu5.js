@@ -137,7 +137,6 @@ const Dashu5=(()=>{
       const lift=smooth((440-q)/88)*smooth((242-abs(u))/104)*smooth((q+42)/32);
       h+=templeLift*lift;
     }
-    if(WestPark.near(x-wx,z-wz))h=WestPark.grade(x-wx,z-wz,h-westLift)+westLift;
     // 5.0 target DEM already carries the real 0.75x relief; the 4.0 zoo
     // grade forced a fixed 37 m datum and no longer applies after relocation.
     // Restore that flat datum only for the old gate/forecourt/parking oval
@@ -173,15 +172,25 @@ const Dashu5=(()=>{
       const d=hypot(x-s.x,z-s.z);
       if(d<7.2)h+=(s.H-h)*smooth((7.2-d)/4.6);
     }
+    // 4.0 电视塔的塔基在 262 m 山顶；5.0 DEM 在塔心与发射台大厅一带只有
+    // 209–212 m。旧版直接用 peak=213 当塔基，大厅和塔脚离地约 2 m。
+    // 在塔与发射台大厅下整出一块 211 m 坪台（贴合 5.0 的真实高程），
+    // 塔基、楼梯起步与大厅台基都改用这同一基准。
+    {
+      const tx=stations[11].x-9,tz=stations[11].z-1;
+      const bx=stations[11].x-22.5,bz=stations[11].z-1;
+      const rr=(cx,cz,hx,hz)=>{const dx=max(0,abs(x-cx)-hx),dz=max(0,abs(z-cz)-hz);return hypot(dx,dz)};
+      const d=min(rr(bx,bz,6.5,12.2),max(0,hypot(x-tx,z-tz)-8.5));
+      if(d<6)h+=(211-h)*smooth((6-d)/6);
+    }
     return h;
   }
   const naturalGround=ground;
-  function floor(x,z){if(WestPark.near(x-wx,z-wz)){const y=WestPark.floor(x-wx,z-wz);if(y!==undefined)return y+westLift;}if(zooBridge){const by=zooBridge.heightAt(x,z);if(by!==null)return by;}return ground(x,z);}
+  function floor(x,z){if(zooBridge){const by=zooBridge.heightAt(x,z);if(by!==null)return by;}return ground(x,z);}
   function walkable(x,z){
     if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
     if(basin(x,z,1.012))return false;
     if(court(x,z)&&KaifuPark.blocked(...campus(x,z))&&trail(x,z,true)>-.05)return false;
-    if(WestPark.near(x-wx,z-wz)&&WestPark.blocked(x-wx,z-wz))return false;
     if(Foothills5.blocked(x-zooDx,z-zooDz)&&trail(x,z,true)>-.05)return false;
     if(hypot(x-tower.x,z-tower.z)<tower.stairOut+1.7)return false;
     return true;
@@ -200,11 +209,9 @@ const Dashu5=(()=>{
   const frontage=(along,out=58)=>[tox+tca*along+tsa*out,toz-tsa*along+tca*out];
   const court=(x,z)=>{const c=campus(x,z);return abs(c[0])<170&&c[1]>-90&&c[1]<390;};
   const yard=(x,z)=>court(x,z)&&KaifuPark.inside(...campus(x,z));
-  const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z))||WestPark.near(x-wx,z-wz)&&WestPark.board(x-wx,z-wz)||Foothills5.board(x-zooDx,z-zooDz);
+  const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z))||Foothills5.board(x-zooDx,z-zooDz);
   for(const route of KaifuPark.paths){const line=route.map(([u,q])=>axis(u,q));network.push(line);bikePaths.push(line);}
   const pierAt=()=>false;
-  const wx=stations[24].x+516,wz=stations[24].z-52,westLift=stations[24].H-16.3;
-  for(const route of WestPark.paths){const pts=route.map(([x,z])=>[x+wx,z+wz]);const rd={name:'西扩步道',kind:'trail',width:2.6,points:pts};roads.push(rd);network.push(pts);bikePaths.push(pts);}
   const zooStation=stations.find(s=>s.name==='合肥野生动物园');
   const zooDx=zooStation.x+855,zooDz=zooStation.z-1200,zooLift=zooStation.H-37;
   const zone=(x,z)=>{
@@ -214,11 +221,12 @@ const Dashu5=(()=>{
   };
   const valley=(x,z)=>-1;
   // Summit tower. Reuse the mature stair geometry from the local scene; only
-  // translate it and lift it to the 5.0 summit datum.
+  // translate it and seat it on the 211 m tower pad made in ground().
   const oldTower=base.tower;
-  const tower={...oldTower,x:stations[11].x-9,z:stations[11].z-1,base:peak,top:peak+18,perch:peak+96,
+  const towerBase=211;
+  const tower={...oldTower,x:stations[11].x-9,z:stations[11].z-1,base:towerBase,top:towerBase+18,perch:towerBase+96,
     station:{x:stations[11].x-22.5,z:stations[11].z-1,halfX:5.5,halfZ:12}};
-  tower.stairY=a=>oldTower.stairY(a)+peak-base.peak;
+  tower.stairY=a=>oldTower.stairY(a)+towerBase-base.peak;
   const pavilion={x:stations[10].x,z:stations[10].z};
   // Little paths that reach a station which the road survey placed a few
   // metres off the nearest track. They are part of the walk graph too.
@@ -290,8 +298,8 @@ const Dashu5=(()=>{
     return {x,z,yaw};
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
-  const big={big:true,v5:true,scale:.75,peak,templeLift,westLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
-    ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,wx,wz,zooBridge,southGate,
+  const big={big:true,v5:true,scale:.75,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
+    ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
     gateSites,entranceYard,entranceSpawn,
     stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,relocateBike,cycleBay,

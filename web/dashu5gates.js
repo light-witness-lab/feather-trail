@@ -247,16 +247,19 @@ const Dashu5Gates=(()=>{
       const g=gN,s=N,halfW=s.halfW,start=s.d0,d1=s.d1;
       const trim=lambert({color:0x807a6b,side:T.DoubleSide}),gilt=lambert({color:0xbfa065,side:T.DoubleSide});
       const inlay=lambert({color:0xc9c0a9,side:T.DoubleSide}),lane=lambert({map:soil,color:0xc9bea4,side:T.DoubleSide});
+      // Overlapping stone layers must be several centimetres apart: the
+      // coarse grids interpolate the slope differently and a 6 mm gap let
+      // 前场铺装 and 中轴铺装 swap depth as the camera moved (flicker).
       pave(s,'入口前场铺装',-halfW,halfW,start,d1,entryPath,.078,16,12);
-      pave(s,'入口前场边线',-halfW,halfW,d1-.32,d1,trim,.094,16,1);
-      pave(s,'入口前场边线',-halfW,-halfW+.28,start,d1-.32,trim,.094,1,11);
-      pave(s,'入口前场边线',halfW-.28,halfW,start,d1-.32,trim,.094,1,11);
-      pave(s,'入口中轴铺装',-3.0,3.0,start,d1-.32,lane,.084,4,11);
-      pave(s,'入口中轴镶边',-3.2,-3.0,start,d1-.32,gilt,.088,1,11);
-      pave(s,'入口中轴镶边',3.0,3.2,start,d1-.32,gilt,.088,1,11);
+      pave(s,'入口前场边线',-halfW,halfW,d1-.32,d1,trim,.16,16,1);
+      pave(s,'入口前场边线',-halfW,-halfW+.28,start,d1-.32,trim,.16,1,11);
+      pave(s,'入口前场边线',halfW-.28,halfW,start,d1-.32,trim,.16,1,11);
+      pave(s,'入口中轴铺装',-3.0,3.0,start,d1-.32,lane,.145,4,11);
+      pave(s,'入口中轴镶边',-3.2,-3.0,start,d1-.32,gilt,.155,1,11);
+      pave(s,'入口中轴镶边',3.0,3.2,start,d1-.32,gilt,.155,1,11);
       const inD=start+6.6;
-      pave(s,'入口中轴石',-2.35,2.35,inD-2.35,inD+2.35,inlay,.098,2,2);
-      for(const [u0,u1,dd0,dd1] of [[-2.45,-2.35,inD-2.45,inD+2.45],[2.35,2.45,inD-2.45,inD+2.45],[-2.45,2.45,inD-2.45,inD-2.35],[-2.45,2.45,inD+2.35,inD+2.45]])pave(s,'入口中轴石边',u0,u1,dd0,dd1,gilt,.102,1,1);
+      pave(s,'入口中轴石',-2.35,2.35,inD-2.35,inD+2.35,inlay,.17,2,2);
+      for(const [u0,u1,dd0,dd1] of [[-2.45,-2.35,inD-2.45,inD+2.45],[2.35,2.45,inD-2.45,inD+2.45],[-2.45,2.45,inD-2.45,inD-2.35],[-2.45,2.45,inD+2.35,inD+2.45]])pave(s,'入口中轴石边',u0,u1,dd0,dd1,gilt,.185,1,1);
       // Lamps and sight lines.
       for(const [u,d] of [[-6.1,10.4],[6.1,10.4],[-8.6,22.4],[8.6,22.4]])lamp(s,g,u,d);
       notice(s,g,6.3,8.2);
@@ -324,9 +327,9 @@ const Dashu5Gates=(()=>{
       const trim=lambert({color:0x7d7c72,side:T.DoubleSide});
       const lane=2.35;
       pave(s,'入口前场铺装',-lane,lane,.2,10.2,entryPath,.078,4,9);
-      pave(s,'入口前场边线',-lane,lane,9.92,10.2,trim,.094,4,1);
-      pave(s,'入口前场边线',-lane,-lane+.26,.2,9.92,trim,.094,1,8);
-      pave(s,'入口前场边线',lane-.26,lane,.2,9.92,trim,.094,1,8);
+      pave(s,'入口前场边线',-lane,lane,9.92,10.2,trim,.16,4,1);
+      pave(s,'入口前场边线',-lane,-lane+.26,.2,9.92,trim,.16,1,8);
+      pave(s,'入口前场边线',lane-.26,lane,.2,9.92,trim,.16,1,8);
       // "Dam" banks: tall stone retaining walls with planted tops on both
       // sides of the lane. Only the centre lane is open to walk through.
       const wallH=1.95,wallD0=-.15,wallD1=10.25,segs=5,segL=(wallD1-wallD0)/segs;
@@ -447,9 +450,9 @@ const Dashu5Gates=(()=>{
       const g=gW,s=W;
       const trim=lambert({color:0x72746c,side:T.DoubleSide});
       pave(s,'入口前场铺装',-5.4,5.4,3.2,8.5,entryPath,.078,8,4);
-      pave(s,'入口前场边线',-5.4,5.4,8.2,8.5,trim,.094,8,1);
-      pave(s,'入口前场边线',-5.4,-5.12,3.2,8.2,trim,.094,1,4);
-      pave(s,'入口前场边线',5.12,5.4,3.2,8.2,trim,.094,1,4);
+      pave(s,'入口前场边线',-5.4,5.4,8.2,8.5,trim,.16,8,1);
+      pave(s,'入口前场边线',-5.4,-5.12,3.2,8.2,trim,.16,1,4);
+      pave(s,'入口前场边线',5.12,5.4,3.2,8.2,trim,.16,1,4);
       // Big tree and the blue two-line entrance sign mounted on its trunk.
       {
         const q=place(s,-4.9,7.15);grow(q[0],q[1],10.5,.31);

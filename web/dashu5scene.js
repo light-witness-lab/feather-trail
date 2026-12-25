@@ -557,17 +557,10 @@ const Dashu5Scene=(()=>{
       for(const o of localObstacles){const [x,z]=place([o.x,o.z]);obstacles.push({x,z,r:o.r});}
       group.updateMatrixWorld(true);return group;
     }
-    const west=([x,z])=>[x+S.wx,z+S.wz];
-    district(west,0,(group,obs,soilY)=>{
-      const extraSeats=[];
-      WestPark.create({T,scene:group,night,season,owned,obstacles:obs,occluders,mobile,soilY,water,
-        grow:(x,z,h,r)=>grow(x+S.wx,z+S.wz,h,r),bush:(x,y,z,...a)=>bush(x+S.wx,y,z+S.wz,...a),
-        twig,extraSeats,verges:[]});
-      if(!night)for(const a of extraSeats){
-        if(a.waterside)for(const p of [a.home,a.refuge]){p[0]+=S.wx;p[2]+=S.wz;p[1]+=S.westLift;}
-        seats.push(a);
-      }
-    },S.westLift);
+    // 5.0 西扩不再叠加 4.0 的 WestPark 布景：那套湖泊、长栈道、广场和
+    // 观景台是按 4.0 的游戏化坐标做的，和 5.0 的 29 个真实水体对不上，
+    // 会把一个 ~2.5 公顷的旧湖叠在祥云广场北侧的林地上。5.0 的九个西扩
+    // 站点已有各自按真实坐标重建的站牌、广场、花境、湖岸与亲水台。
     // Meet the forest floor beyond the detailed terrain, below the skyline.
     box(1950,0,0,700,14,3500,0x798b79);
     const houses=[];
@@ -746,7 +739,7 @@ const Dashu5Scene=(()=>{
       const u=x+11*random(),v=z+11*random();
       const overlook=u> -47&&u<360&&abs(v)<20+(u+47)*.59;
       if((overlook&&u<35)||u>228&&u<590&&abs(v-S.lavaZ(u))<15||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||hypot(u-S.tower.x,v-S.tower.z)<13||
-        S.court(u,v)&&KaifuPark.clear(...S.campus(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
+        S.court(u,v)&&KaifuPark.clear(...S.campus(u,v))||
         entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||S.entranceYard?.(u,v)||Foothills5.reserved(u-S.zooDx,v-S.zooDz))continue;
       if(u>535&&u<740&&v>1060&&v<1230){
         const [along,q]=S.campus(u,v);
