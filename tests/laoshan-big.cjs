@@ -57,7 +57,10 @@ for(let x=-79;x<=-19;x++){
 assert(Laoshan.board(-22,27)&&!Laoshan.walkable(-22,32));
 for(const [x,z] of Laoshan.capeOutline)assert(Laoshan.walkable(x,z));
 for(const x of [-32,32])assert(Laoshan.board(x,162)&&Laoshan.board(x,Z(79)));
-for(let z=10;z<=93;z++)assert(Laoshan.board(0,Z(z)));
+for(let z=64;z<=93;z++)assert(Laoshan.board(0,Z(z)));
+// The 1:1 hill rises above the old z=-24 deck; the board now ends on the
+// landing apron (z=76.5) and the village trail carries the walker uphill.
+for(let z=8;z<64;z+=.5)assert(!Laoshan.board(0,Z(z))&&Laoshan.walkable(0,Z(z)),'landing trail closed '+z);
 assert.equal(Laoshan.board(0,199),true);
 assert.equal(Laoshan.floor(0,199),1.1);
 assert.equal(Laoshan.floor(0,Z(91)),1.1);
@@ -237,6 +240,19 @@ for(const side of [-1,1]){
 }
 for(let d=60;d<=80;d++)assert(Math.abs(checkCourt(0,d,d===78)-7.92)<.001);
 assert(!land.openGround(...courtPoint(0,56.35),.24),'walked through raised podium');
+// The 1:1 shelf is 8.5 m while the old hotel storeys stood on the 14 m
+// terrace: the wing plinths used to hang 4.64 m in the air. The underside
+// of all six wings must now be buried in the terrain.
+{
+  const hx=Laoshan.hotel.x,hz=Laoshan.hotel.z,dx=Laoshan.courtView[0]-hx,dz=Laoshan.courtView[1]-hz;
+  const hc=(-22*dx-79*dz)/(22*22+79*79),hs=(-79*dx+22*dz)/(22*22+79*79);
+  for(const [u,v] of [[-8,-35],[-70,-29],[59,-14],[-30,9],[47,22],[-25,38]]){
+    const px=hx+u*hc+v*hs,pz=hz-u*hs+v*hc;
+    const ray=new T.Raycaster(new T.Vector3(px,0,pz),new T.Vector3(0,1,0),0,80);
+    const hit=ray.intersectObjects(land.occluders,false)[0];
+    assert.ok(hit&&hit.point.y<Laoshan.floor(px,pz),'hotel wing floats at '+[u,v,hit?.point.y]);
+  }
+}
 // Both stair flights, the ramp and the length of the arcade must be
 // traversable. A detached shop in the lakeside walk would break this.
 for(const side of [-4.6,0,4.6]){
@@ -278,6 +294,10 @@ for(let z=140;z>=-15;z-=.5){
 for(const mesh of scene.children)if(mesh.geometry?.attributes.normal)
   assert.equal(mesh.geometry.attributes.normal.count,mesh.geometry.attributes.position.count,'partial normal buffer');
 for(let z=10;z<=76;z++)assert(land.openGround(0,Z(z),.29),'jetty center blocked '+z);
+// The whole island landing trail (pier → apron → village entrance) must be
+// open. The old d*.49 house discs at (-11,-27) and (-11,-66) reached 17.6 m
+// across the path and walled off z=-10..-72.
+for(let z=93;z>=-48;z-=.5)assert(land.openGround(0,Z(z),.29),'island landing trail blocked '+z);
 // Test the chart polylines themselves, including the junction by the fish
 // sheds, the two hill turns and the bypass by the north retaining wall.
 const walkLine=(name,line)=>{

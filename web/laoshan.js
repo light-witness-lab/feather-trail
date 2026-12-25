@@ -553,10 +553,21 @@ const Laoshan=(()=>{
       if(abs(x-u)<w*1.5&&abs(z-v)<d*1.5)
         y=mix(y,-1.5,fade((1.32-hypot((x-u)/w,(z-v)/d))/.56));
     }
+    // The 1:1 DEM dips to 0.75 m right inside the landing apron, but the
+    // planks are 1.1 m. Bring the first few metres of the village trail up
+    // to the deck so walking off the board has no .35 m ledge (ParkRoute
+    // reads a >.288 m step as a wall).
+    if(z>62&&z<78&&abs(x)<10)
+      y=mix(y,1.1,fade((78-z)/3)*fade((z-62)/4)*fade((10-abs(x))/5));
     return y;
   }
   // Quays and fingers are shared by the visible deck and movement checks.
-  const decks=[[0,43,7,67]];
+  // The 1:1 DEM lifts the shore into a 15 m hill at z=9, but the old 67 m
+  // landing deck (z 9.5..76.5) stayed at 1.1 m: walkers sank under the
+  // terrain and the 14 m jump at z=9 read as a ParkRoute.passage wall.
+  // Keep the board only to the foot of the hill (z 64..76.5); the village
+  // trail climbs the real grade above it.
+  const decks=[[0,70.25,7,12.5]];
   decks.push([10.5,204,93,3],[0,79,86,5]);
   for(const side of [-1,1])decks.push([side*32,183.5,9,38],[side*32,162.5,24,4]);
   const harbourSteps=(x,z)=>x>=-48&&x< -36&&z>=201&&z<=205;
@@ -1484,8 +1495,10 @@ const Laoshan=(()=>{
       }
     }
     // Open-sided covered waiting galleries, benches and moored lake boats.
+    // The 1:1 DEM turned the old z=37 site into a 9 m hillside, so the
+    // island gallery moved down to the flat boardwalk at z=70.
     for(const [base,dir] of [[204,-1],[59,1]])for(const side of [-1,1]){
-      const x=dir<0?32*side:0,z=dir<0?base+dir*16:37;
+      const x=dir<0?32*side:0,z=dir<0?base+dir*16:70;
       if(dir>0&&side<0)continue;
       for(const sign of [-1,1]){
         const u=x+sign*3.15;
@@ -1647,7 +1660,14 @@ const Laoshan=(()=>{
         }
       }
       box(trim,x,y+h+rise+.17,z,w+1.19,.19,.24,0x55575a);
-      for(let i=-1;i<=1;i++)obstacles.push({x:x+i*w*.318,z,r:max(.98,d*.49)});
+      if(d>w*1.5){
+        // Deep village houses: chain short discs down the long axis instead
+        // of three d*.49 discs. The old radius (17.64 m for the 13×36 house
+        // at the island landing) spilled 10+ m past the walls and closed the
+        // whole main trail from the pier (z=-10..-72).
+        const r=w*.49,span=d/2-r,n=max(1,Math.ceil(span/(r*.75)));
+        for(let i=0;i<=n;i++)obstacles.push({x,z:z+(n?i/n*2-1:0)*span,r});
+      }else for(let i=-1;i<=1;i++)obstacles.push({x:x+i*w*.318,z,r:max(.98,d*.49)});
     }
     house(-11,-27,13,36,6);house(-11,-66,12,29,4.8);
     house(13,-32,9,15,5,true);
@@ -2208,7 +2228,11 @@ const Laoshan=(()=>{
         const [a,b]=site(u,v);
         obstacles.push({x:a,z:b,r});
       };
-      const ground=14,storey=3.6;
+      // The hotel was authored on the old 14 m terrace; the 1:1 DEM puts
+      // the shelf at hotelBase (8.5 m). Set the storey stack to the shelf
+      // and shift the absolute podium/entrance heights by the same 5.5 m
+      // (they were all still on the old 14 m datum and hung in the air).
+      const ground=hotelBase,storey=3.6;
       function wing(start,n,v,depth,levels,core){
         const w=n*6,mid=start+w/2,roofY=ground+levels*storey;
         const edge=depth/2-.52;
@@ -2472,14 +2496,14 @@ const Laoshan=(()=>{
       const sand=0xebcda2,stoneTrim=0xf7dcb4;
       face(0,50.85,(top+base)/2-.19,34,12.8,top-base+.32,0xb9b1a0);
       face(0,57.4,base+.28,34.28,.48,.62,0x9e968a);
-      for(const y of [14.42,15.92,16.22,16.81])
-        face(0,57.32,y,34.12,.24,.14,y>16?0xd3cbbb:0x9d9487);
-      for(let j=-8;j<=8;j++)face(j*1.95,57.26,15.15,.035,.04,1.4,0x958a79);
+      for(const y of [8.92,10.42,10.72,11.31])
+        face(0,57.32,y,34.12,.24,.14,y>11?0xd3cbbb:0x9d9487);
+      for(let j=-8;j<=8;j++)face(j*1.95,57.26,9.65,.035,.04,1.4,0x958a79);
       face(0,50.5,top-.13,34,8.72,.26,0xaaa494);
-      face(0,44.66,23.36,34,.58,11.28,0x726459);
+      face(0,44.66,17.86,34,.58,11.28,0x726459);
       for(let i=-2;i<=2;i++){
-        face(i*5.9,45,20.2,5.43,.18,4.74,0x283032);
-        face(i*5.9,45.1,20.2,.13,.1,4.76,0xc0a879);
+        face(i*5.9,45,14.7,5.43,.18,4.74,0x283032);
+        face(i*5.9,45.1,14.7,.13,.1,4.76,0xc0a879);
       }
       for(const d of [44.5,56.35])barrier(here(-half,d,0),here(half,d,0),.68);
       for(const side of [-1,1])for(const d of [44.7,56.6]){
@@ -2488,70 +2512,70 @@ const Laoshan=(()=>{
       // The five clerestory windows and stepped cornice sit above a
       // wider central bay. The arch soffits stay open against the sky.
       const arch=(r,d,span,side=0)=>{
-        const depth=1.36,peak=23.85,rise=1.06;
+        const depth=1.36,peak=18.35,rise=1.06;
         const point=(u,h,f)=>side?here(r+side*f,d+u,h):here(r+u,d+f,h);
         for(let j=0;j<18;j++){
           const a=j/9-1,b=(j+1)/9-1,ha=peak-rise*a*a,hb=peak-rise*b*b;
           const x=a*span,z=b*span;
           const panel=(p,q,s,t,col)=>side>0?strip(q,p,t,s,col):strip(p,q,s,t,col);
-          panel(point(x,ha,0),point(x,24.63,0),point(z,24.63,0),point(z,hb,0),sand);
+          panel(point(x,ha,0),point(x,19.13,0),point(z,19.13,0),point(z,hb,0),sand);
           panel(point(x,ha+.31,.09),point(z,hb+.31,.09),point(z,hb,.09),point(x,ha,.09),stoneTrim);
           panel(point(x,ha,-depth),point(x,ha,0),point(z,hb,0),point(z,hb,-depth),0xbb9f81);
-          panel(point(z,hb,-depth),point(z,24.63,-depth),point(x,24.63,-depth),point(x,ha,-depth),0xbba283);
+          panel(point(z,hb,-depth),point(z,19.13,-depth),point(x,19.13,-depth),point(x,ha,-depth),0xbba283);
         }
       };
       for(const [r,w] of [[-9.2,2.78],[0,3.98],[9.2,2.78]])arch(r,57.22,w);
       for(const side of [-1,1]){
         arch(side*17,50.5,4.3,side);
-        for(const d of [45.35,55.99])face(16.22*side,d,21.21,1.56,d<50?1.73:2.42,6.88,sand);
+        for(const d of [45.35,55.99])face(16.22*side,d,15.71,1.56,d<50?1.73:2.42,6.88,sand);
         for(const [r,w] of [[5.2,2.46],[14.48,5.06]]){
-          face(r*side,56.52,21.18,w,1.38,6.94,sand);
+          face(r*side,56.52,15.68,w,1.38,6.94,sand);
           const col=side*(r>10?13.1:r);
-          face(col,57.27,20.33,1.83,.22,5.1,stoneTrim);
-          for(const y of [18,22.68,22.94])face(col,57.3,y,2.4,.56,.24,0xe3c59e);
+          face(col,57.27,14.83,1.83,.22,5.1,stoneTrim);
+          for(const y of [12.5,17.18,17.44])face(col,57.3,y,2.4,.56,.24,0xe3c59e);
         }
-        face(15.6*side,57.25,25.5,1.66,.27,8.92,stoneTrim);
-        face(15.5*side,57.28,19,2.9,.28,2.43,0xb0aca1);
+        face(15.6*side,57.25,20,1.66,.27,8.92,stoneTrim);
+        face(15.5*side,57.28,13.5,2.9,.28,2.43,0xb0aca1);
       }
-      face(0,56.42,18.13,32,1.35,.9,0xaaa497);
-      face(0,50.27,27.45,34,13.96,5.72,sand);
+      face(0,56.42,12.63,32,1.35,.9,0xaaa497);
+      face(0,50.27,21.95,34,13.96,5.72,sand);
       for(const [y,w,d,h,tint] of [
-        [17.12,34.6,13.21,.27,0x85776a],[17.39,35.12,13.69,.31,0xd0c4b1],
-        [24.56,34.68,14.55,.48,0xb69779],[24.95,35,14.72,.25,stoneTrim],
-        [27.27,34.4,14.51,.22,0xb59a76],[29.46,34.68,14.63,.31,0xc09b75],
-        [29.88,35.1,14.91,.32,stoneTrim],[30.33,35.62,15.21,.39,0xcaa67f]
+        [11.62,34.6,13.21,.27,0x85776a],[11.89,35.12,13.69,.31,0xd0c4b1],
+        [19.06,34.68,14.55,.48,0xb69779],[19.45,35,14.72,.25,stoneTrim],
+        [21.77,34.4,14.51,.22,0xb59a76],[23.96,34.68,14.63,.31,0xc09b75],
+        [24.38,35.1,14.91,.32,stoneTrim],[24.83,35.62,15.21,.39,0xcaa67f]
       ])face(0,50.28,y,w,d,h,tint);
       for(let i=-2;i<=2;i++){
         const w=abs(i)===2?4.3:2.92;
-        face(i*4.18,57.31,26.26,w,.18,1.1,0x343831);
-        face(i*4.18,57.42,26.22,w-.21,.07,.74,0x47616a);
+        face(i*4.18,57.31,20.76,w,.18,1.1,0x343831);
+        face(i*4.18,57.42,20.72,w-.21,.07,.74,0x47616a);
       }
-      for(const y of [25.51,26.94])face(0,57.48,y,23.12,.59,.21,stoneTrim);
+      for(const y of [20.01,21.44])face(0,57.48,y,23.12,.59,.21,stoneTrim);
 
       // Unfinished entrance hall. Leave the line from the village into
       // the courtyard walkable between paired square stone columns.
-      slab(-3,13.99,18,21,.19,27,0xc1b5a5);
-      slab(-3,17.39,24,21,.48,15,0x756b60);
-      for(const u of [-12,-7.5,-3,1.5,6])slab(u,17.06,18,.32,.21,27,0xeee1ca);
-      for(let v=5;v<=30;v+=4)slab(-3,17.03,v,20.8,.28,.35,0xebe0d2);
+      slab(-3,8.49,18,21,.19,27,0xc1b5a5);
+      slab(-3,11.89,24,21,.48,15,0x756b60);
+      for(const u of [-12,-7.5,-3,1.5,6])slab(u,11.56,18,.32,.21,27,0xeee1ca);
+      for(let v=5;v<=30;v+=4)slab(-3,11.53,v,20.8,.28,.35,0xebe0d2);
       for(const u of [-12,6])for(const v of [13,21,29]){
-        slab(u,15.58,v,.91,3.28,.91,0xe8d4b0);
-        for(const y of [14.28,14.57,16.59,16.82])slab(u,y,v,1.19,.2,1.19,0xd2bda0);
+        slab(u,10.08,v,.91,3.28,.91,0xe8d4b0);
+        for(const y of [8.78,9.07,11.09,11.32])slab(u,y,v,1.19,.2,1.19,0xd2bda0);
         for(const side of [-1,1])for(const dx of [-.26,0,.26])
-          slab(u+dx,15.59,v+side*.46,.078,1.93,.063,0xffedca);
+          slab(u+dx,10.09,v+side*.46,.078,1.93,.063,0xffedca);
         block(u,v,.65);
       }
       for(const [u,v] of [[-5,18],[3,23],[-9,12]]){
         const [a,b]=site(u,v);
-        bar(trim,[a,17.19,b],[a+.13,16.35,b],.018,0x24201c);
-        bar(trim,[a+.13,16.35,b],[a+.23,16.19,b-.22],.018,0x30221b);
+        bar(trim,[a,11.69,b],[a+.13,10.85,b],.018,0x24201c);
+        bar(trim,[a+.13,10.85,b],[a+.23,10.69,b-.22],.018,0x30221b);
       }
-      for(const u of [-10,-7.2])for(const v of [19,20])slab(u,14.53,v,.14,.92,.14,0x816143);
-      slab(-8.6,15,19.5,3.54,.17,1.35,0xb28c57);
+      for(const u of [-10,-7.2])for(const v of [19,20])slab(u,9.03,v,.14,.92,.14,0x816143);
+      slab(-8.6,9.5,19.5,3.54,.17,1.35,0xb28c57);
       for(const u of [-9.7,-8.1])block(u,19.5,.88);
-      for(let i=0;i<7;i++)slab(4+i*.19,15.17,16+i*.39,.15,.16,2.86,0xbb9361,0,1.07);
+      for(let i=0;i<7;i++)slab(4+i*.19,9.67,16+i*.39,.15,.16,2.86,0xbb9361,0,1.07);
       block(4.5,17.4,1.33);
-      for(let j=0;j<6;j++)slab(2,14.2+j*.17,25,2.18,.15,1.14,0xb0875d);
+      for(let j=0;j<6;j++)slab(2,8.7+j*.17,25,2.18,.15,1.14,0xb0875d);
       block(2,25,1.22);
       // Gaps between the wings fill with windblown grass, volunteer
       // saplings and pieces of fallen masonry. Keep the approach legible.
@@ -2590,7 +2614,7 @@ const Laoshan=(()=>{
         put(concrete,cyl,a,floor(a,b)+.94,b,.14,1.96,.14,0x938475);
         obstacles.push({x:a,z:b,r:.14});
       }
-      plaque('旧 酒 店','湖 西    /    林 间 遗 迹',x-6,15.7,z+49,0,2.25,.7);
+      plaque('旧 酒 店','湖 西    /    林 间 遗 迹',x-6,10.2,z+49,0,2.25,.7);
       plaque('小 渔 村','巢 湖    /    南 塘 巷',-85,bed(-85,-208)+1.75,-208,0,2.2,.73);
     }
 
