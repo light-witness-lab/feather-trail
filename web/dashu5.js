@@ -38,9 +38,9 @@ const Dashu5=(()=>{
   // Entrance cameras and gate headings follow the actual first segment of
   // the trail network, not the straight line to the summit. North and west
   // approaches bend around the hill; south joins the avenue first.
-  // 南门山门向园内退 15 m：原位置距望江西路路面只剩约 2 m，前场放不下
-  // 集散广场。退后的山门仍在原来的 4 m 服务路上，门前留出约 14 m 进深。
-  const southGate={x:-74.17,z:551.1,y:57.5,dir:-1.13};
+  // 南门是望江西路边的窄道口，不设牌楼也不向园内退。原门位仍在 4 m
+  // 服务路上：5.0 高程栅格此处为 57.5 m，与 southGate.y 一致。
+  const southGate={x:-60.6,z:557.5,y:57.5,dir:-1.13};
   const gateYaw={22:-Math.PI/4,23:Math.atan2(southGate.x-stations[23].x,-(southGate.z-stations[23].z)),24:2.6770152447639575,36:0,41:0,42:-.28,43:2.80};
   for(const s of stations){
     s.day=note[s.name]||('在'+s.name+'附近慢走，留意林缘和水岸的鸟群。');
@@ -49,12 +49,14 @@ const Dashu5=(()=>{
   }
   for(const i in gateYaw)stations[i].yaw=gateYaw[i];
   for(const i of [36,41,42,43])stations[i].pitch=-.015;
-  // Three 5.0 entrance forecourts. All dimensions are in the gate's local
-  // frame: u is lateral metres, d is metres outside the gate (front).
+  // Three 5.0 entrances. All dimensions are in the local gate frame: u is
+  // lateral metres, d is metres outside the gate (front). Only north has a
+  // full forecourt; the south and west entries are the real narrow roadside
+  // access lanes with a guard booth, barrier and signs.
   const gateSites=[
     {i:22,x:stations[22].x,z:stations[22].z,yaw:stations[22].yaw,halfW:15.5,d0:4.5,d1:30,spawn:27.5,yardHalfW:20,yard0:-7,yard1:62},
-    {i:23,x:southGate.x,z:southGate.z,yaw:southGate.dir,halfW:13,d0:4.5,d1:17.3,spawn:11.5,yardHalfW:15.5,yard0:-7,yard1:18.5},
-    {i:24,x:stations[24].x,z:stations[24].z,yaw:stations[24].yaw,halfW:13,d0:4.5,d1:15.4,spawn:11.5,yardHalfW:15.5,yard0:-7,yard1:18.5}
+    {i:23,x:southGate.x,z:southGate.z,yaw:southGate.dir,halfW:7.0,d0:3.2,d1:8.4,spawn:11.0,yardHalfW:9.5,yard0:-6,yard1:14},
+    {i:24,x:stations[24].x,z:stations[24].z,yaw:stations[24].yaw,halfW:7.0,d0:3.2,d1:8.8,spawn:13.5,yardHalfW:9.5,yard0:-6,yard1:16}
   ];
   const gateFrame=(g,x,z)=>{
     const dx=x-g.x,dz=z-g.z;
@@ -86,8 +88,8 @@ const Dashu5=(()=>{
   const bikePaths=roads.filter(r=>['ring','avenue','service'].includes(r.kind)).map(r=>r.points);
   // 5.0 entrance roadworks. The old north approach is only 3.2 m wide and
   // starts at the gate; widen it to a proper entry drive and add a broad
-  // outside avenue with a drop-off loop. South and west gates already sit
-  // on their 4 m service road; their new forecourts overlap that road.
+  // outside avenue with a drop-off loop. South and west stay on their real
+  // 4 m service roads and are not given invented forecourts.
   {
     const n=gateSites.find(g=>g.i===22);
     const ox=-sin(n.yaw),oz=cos(n.yaw),lx=cos(n.yaw),lz=sin(n.yaw);

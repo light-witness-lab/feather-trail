@@ -12,8 +12,16 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       const S=Shushan,out=[];
       const start={x:World.cam.x,z:World.cam.z,yaw:World.cam.yaw,entrance:World.cam.entrance};
       const entrance=S.entranceSpawn(22),spawnPlan=ParkRoute.plan(entrance.x,entrance.z,22);
+      const spawns=S.gateSites.map(g=>{
+        const sp=S.entranceSpawn(g.i);
+        return {i:g.i,walk:S.walkable(sp.x,sp.z),clear:World.clear(sp.x,sp.z,.35),
+          plan:!!ParkRoute.plan(sp.x,sp.z,g.i),x:+sp.x.toFixed(2),z:+sp.z.toFixed(2)};
+      });
       const features={};
-      for(const n of ['入口前场铺装','入口主标识','入口服务亭牌','入口须知','入口花境','入口灯座'])features[n]=0;
+      for(const n of ['入口前场铺装','入口须知','入口花境','入口灯座','入口主标识','入口服务亭牌',
+        '北门牌坊','北门牌坊题字','雪霁山庄匾','半边街牌','北门石球',
+        '南门岗亭墙','南门蓝色遮阳棚','南门绿色铁栅','南门标识牌面','南门岗亭牌',
+        '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口绿色围栏柱'])features[n]=0;
       World.field.scene.traverse(o=>{if(o.name in features)features[o.name]++});
       for(let i=0;i<S.stations.length;i++){
         const s=S.stations[i],f=S.floor(s.x,s.z),t=S.trail(s.x,s.z,true);
@@ -50,6 +58,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         route:+S.roadMetres.toFixed(0),bounds:[S.westEdge,S.bank(0),S.north,S.limit],tower:S.tower.x+','+S.tower.z,
         walked:{steps,stalled,stopped:steps>=q.length-1},shuttleBad,rideBad,
         start,entrance,spawnPlan:!!spawnPlan,spawnClear:World.clear(entrance.x,entrance.z,.35),features,
+        spawns,gatesH:S.gateSites.map(g=>+S.floor(g.x,g.z).toFixed(1)),
         gates:S.gateSites.length,avenue:S.roads.find(r=>r.name==='北门入口大道')?.width,
         approach:S.roads.find(r=>r.kind==='approach')?.width,southGate:S.southGate};
     });
@@ -69,10 +78,35 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.ok(Math.abs(data.start.yaw-data.entrance.yaw)<.001,'default spawn faces the gate');
     assert.ok(data.spawnPlan&&data.spawnClear,'entrance is path-plannable and clear');
     assert.equal(data.gates,3);assert.equal(data.avenue,8.4);assert.equal(data.approach,6.4);
-    assert.equal(data.southGate.x,-74.17);assert.equal(data.southGate.z,551.1);
-    for(const n of ['入口前场铺装','入口主标识','入口服务亭牌','入口须知'])assert.ok(data.features[n]>=3,n+' x3');
-    assert.ok(data.features['入口灯座']>=12,'entrance lamps');
+    assert.equal(data.southGate.x,-60.6);assert.equal(data.southGate.z,557.5);assert.equal(data.southGate.y,57.5);
+    assert.deepEqual(data.gatesH,[38,57.5,39.2]);  // north 38.0, south 57.5 (back on its DEM point), west 39.2
+    for(const sp of data.spawns)assert.ok(sp.walk&&sp.clear&&sp.plan,'entrance spawn '+sp.i);
+    // Real north arch, 雪霁山庄 and 半边街 replace the invented uniform gate.
+    assert.equal(data.features['北门牌坊'],1);
+    assert.ok(data.features['北门牌坊题字']>=2,'蜀山森林公园 inscription front/back');
+    assert.ok(data.features['雪霁山庄匾']>=2,'雪霁山庄 plaque');
+    assert.ok(data.features['半边街牌']>=1,'半边街 shopfront');
+    assert.equal(data.features['北门石球'],4);
+    // South is the real narrow lane: timber booth, blue canopy, green rail, sign.
+    assert.equal(data.features['南门岗亭墙'],1);
+    assert.ok(data.features['南门蓝色遮阳棚']>=1);
+    assert.ok(data.features['南门绿色铁栅']>=3);
+    assert.ok(data.features['南门标识牌面']>=2);
+    assert.ok(data.features['南门岗亭牌']>=1);
+    // West is the real 大蜀山西出入口: blue tree sign, round kiosk, gate booth,
+    // raised yellow barrier and green fence.
+    assert.ok(data.features['西入口蓝牌']>=2,'大蜀山西出入口 blue sign');
+    assert.ok(data.features['西入口蓝牌背板']>=1);
+    assert.ok(data.features['西入口圆岗亭']>=1);
+    assert.ok(data.features['西入口门亭']>=1);
+    assert.ok(data.features['西入口道闸']>=1);
+    assert.ok(data.features['西入口绿色围栏柱']>=4);
+    assert.ok(data.features['入口前场铺装']>=3,'forecourt paving at three entrances');
+    assert.ok(data.features['入口须知']>=4,'notice boards remain at north and west');
+    assert.ok(data.features['入口灯座']>=8,'entrance lamps');
     assert.ok(data.features['入口花境']>=1,'entrance flower beds');
+    assert.equal(data.features['入口主标识'],0,'invented main sign removed');
+    assert.equal(data.features['入口服务亭牌'],0,'invented kiosk removed');
     await page.evaluate(()=>document.getElementById('minimap').click());
     await page.waitForSelector('#walkMap',{timeout:5000});
     assert.ok(await page.locator('#walkChart').isVisible());
