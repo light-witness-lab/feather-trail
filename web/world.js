@@ -261,7 +261,8 @@ const World = (() => {
       Ferry.home(cam);
     }else if(cam.place>=4){
       const entry=Shushan.big?Shushan.stations[cam.entrance||22]:cam.entrance&&Shushan.stations[cam.entrance];
-      const {x,z,pitch,yaw}=entry||{x:0,z:16,pitch:cam.place===5?.079:-.012,yaw:0};
+      const spawn=Shushan.big&&Shushan.entranceSpawn?.(cam.entrance||22);
+      const {x,z,pitch,yaw}=spawn||entry||{x:0,z:16,pitch:cam.place===5?.079:-.012,yaw:0};
       Object.assign(cam,{x,z,yaw,pitch,y:1.62+Shushan.floor(x,z)});
     }
     project();

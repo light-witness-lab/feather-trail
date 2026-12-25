@@ -10,6 +10,11 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     await page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:120000});
     const data=await page.evaluate(()=>{
       const S=Shushan,out=[];
+      const start={x:World.cam.x,z:World.cam.z,yaw:World.cam.yaw,entrance:World.cam.entrance};
+      const entrance=S.entranceSpawn(22),spawnPlan=ParkRoute.plan(entrance.x,entrance.z,22);
+      const features={};
+      for(const n of ['入口前场铺装','入口主标识','入口服务亭牌','入口须知','入口花境','入口灯座'])features[n]=0;
+      World.field.scene.traverse(o=>{if(o.name in features)features[o.name]++});
       for(let i=0;i<S.stations.length;i++){
         const s=S.stations[i],f=S.floor(s.x,s.z),t=S.trail(s.x,s.z,true);
         out.push({x:s.x,z:s.z,H:s.H,f,w:S.walkable(s.x,s.z),zone:S.zone(s.x,s.z),t,c:ParkRoute.clear(s.x,s.z,.24)});
@@ -43,7 +48,10 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         range:[Math.min(...S.stations.map(s=>s.H)),Math.max(...S.stations.map(s=>s.H))],
         names:S.stations.slice(12,20).map(s=>s.name),bad,ntree,canopy,ferns,
         route:+S.roadMetres.toFixed(0),bounds:[S.westEdge,S.bank(0),S.north,S.limit],tower:S.tower.x+','+S.tower.z,
-        walked:{steps,stalled,stopped:steps>=q.length-1},shuttleBad,rideBad};
+        walked:{steps,stalled,stopped:steps>=q.length-1},shuttleBad,rideBad,
+        start,entrance,spawnPlan:!!spawnPlan,spawnClear:World.clear(entrance.x,entrance.z,.35),features,
+        gates:S.gateSites.length,avenue:S.roads.find(r=>r.name==='北门入口大道')?.width,
+        approach:S.roads.find(r=>r.kind==='approach')?.width,southGate:S.southGate};
     });
     assert.deepEqual(errors,[]);
     assert.equal(data.n,44);assert.equal(data.peak,213);assert.equal(data.floorPeak,213);
@@ -56,6 +64,15 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     for(const s of data.out){assert.ok(s.w&&s.zone!=null&&s.c&&Math.abs(s.f-s.H)<.15);assert.ok(s.t<2);}
     for(let i=0;i<44;i++)assert.ok(data.out[i].zone===i,i);
     assert.ok(data.tower);assert.ok(data.bounds[1]-data.bounds[0]===3880);
+    assert.equal(data.start.entrance,22);
+    assert.ok(Math.hypot(data.start.x-data.entrance.x,data.start.z-data.entrance.z)<.05,'default spawn is the forecourt entrance');
+    assert.ok(Math.abs(data.start.yaw-data.entrance.yaw)<.001,'default spawn faces the gate');
+    assert.ok(data.spawnPlan&&data.spawnClear,'entrance is path-plannable and clear');
+    assert.equal(data.gates,3);assert.equal(data.avenue,8.4);assert.equal(data.approach,6.4);
+    assert.equal(data.southGate.x,-74.17);assert.equal(data.southGate.z,551.1);
+    for(const n of ['入口前场铺装','入口主标识','入口服务亭牌','入口须知'])assert.ok(data.features[n]>=3,n+' x3');
+    assert.ok(data.features['入口灯座']>=12,'entrance lamps');
+    assert.ok(data.features['入口花境']>=1,'entrance flower beds');
     await page.evaluate(()=>document.getElementById('minimap').click());
     await page.waitForSelector('#walkMap',{timeout:5000});
     assert.ok(await page.locator('#walkChart').isVisible());

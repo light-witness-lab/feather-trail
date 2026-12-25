@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山 5.0 成为默认入口：44 站、254 条路网与 29 个水体按统一比例精确对位','新增 365 m 诺亚方舟观景桥；旧版可加 ?v=4 回看 4.0','姥山岛岸线闪边、湖面大方块与水库深坑修复，三处小湾焕新'];
+  const notes=['北门、南门、西入口山门整体装修：前场广场、游客服务亭、公园主标识、灯柱与北门入口大道','大蜀山 5.0 成为默认入口（?v=4 回看 4.0）：44 站、254 条路网与 29 个水体按统一比例精确对位','姥山岛岸线闪边、湖面大方块与水库深坑修复，三处小湾焕新'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
