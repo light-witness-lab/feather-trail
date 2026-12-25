@@ -196,6 +196,39 @@ const Dashu5Polish=(()=>{
       infoBoard(stations[43],'松鼠猴 · 树冠上的小精灵',['来自中南美洲，体重约 1 公斤。','群居、善攀爬，常在树冠与绳索间跳跃。','请勿投喂，也不要伸手逗弄。'],'动物园 · 松鼠猴科普牌');
     }
 
+    // ── 5. 西扩小湖岸线：睡莲/荷叶、香蒲、岸石与桃花岛亲水木台 ─────
+    {
+      const westLakes=S.lakes.filter(l=>l.x<-900&&l.x>-2150&&l.area>2500);
+      const pads=[],blooms=[],reeds=[],stones=[];
+      for(const l of westLakes){
+        for(let k=0;k<72;k++){
+          const a=k/72*2*PI,r=l.edge(a);
+          if(k%2===0){const rr=r*(.82+.1*((k*3)%5)/4);pads.push([l.x+cos(a)*rr,l.y+.035,l.z+sin(a)*rr,.28+.16*((k*5)%4)/3]);}
+          if(k%8===0){const rr=r*.92;blooms.push([l.x+cos(a)*rr,l.y+.09,l.z+sin(a)*rr,.14]);}
+          if(k%5===0){const rr=r*(.98+.02*((k*3)%3));reeds.push([l.x+cos(a)*rr,l.y,l.z+sin(a)*rr,1.0+.45*((k*7)%4)/3]);}
+          if(k%4===0){const rr=r*1.02;stones.push([l.x+cos(a)*rr,l.z+sin(a)*rr]);}
+        }
+      }
+      if(pads.length){
+        const im=new T.InstancedMesh(new T.CircleGeometry(1,10),lambert({color:0xffffff,side:T.DoubleSide}),pads.length);im.name='西扩湖岸 · 睡莲叶';const dm=new T.Object3D(),col=new T.Color(),cs=[0x4f7b51,0x5e8b54,0x436b47,0x6c915a];
+        pads.forEach((p,i)=>{dm.position.set(p[0],p[1],p[2]);dm.rotation.set(-PI/2,0,i*.7);dm.scale.set(p[3],p[3]*.8,1);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);im.setColorAt(i,col.setHex(cs[i%4]));});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);
+      }
+      if(blooms.length){const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),lambert({color:0xffffff}),blooms.length);im.name='西扩湖岸 · 睡莲花';const dm=new T.Object3D(),col=new T.Color(),cs=[0xf4c9d4,0xf0a9ba,0xf7e4e8];blooms.forEach((p,i)=>{dm.position.set(p[0],p[1],p[2]);dm.scale.setScalar(p[3]);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);im.setColorAt(i,col.setHex(cs[i%3]));});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);}
+      if(reeds.length){const im=new T.InstancedMesh(new T.ConeGeometry(.045,1,5),lambert({color:0x7c9254}),reeds.length);im.name='西扩湖岸 · 香蒲芦苇';const dm=new T.Object3D();reeds.forEach((p,i)=>{dm.position.set(p[0],p[1]+p[3]/2,p[2]);dm.scale.set(1,p[3],1);dm.rotation.set(0,i*1.4,.06*((i%3)-1));dm.updateMatrix();im.setMatrixAt(i,dm.matrix);});im.instanceMatrix.needsUpdate=true;scene.add(im);}
+      if(stones.length){const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),lambert({color:0x8e8b7f}),stones.length);im.name='西扩湖岸 · 岸石';const dm=new T.Object3D();stones.forEach((p,i)=>{const s=.3+.22*((i*5)%4)/3;dm.position.set(p[0],ground(p[0],p[1])+.13,p[1]);dm.scale.set(s,.55*s,s*1.15);dm.rotation.set(0,i*1.1,0);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);});im.instanceMatrix.needsUpdate=true;scene.add(im);}
+      // 桃花岛小湖：伸向水面的木质亲水台，和岸线植物一起补全“小湖边”的近景。
+      const st=stations[27],lk=westLakes.slice().sort((a,b)=>hypot(a.x-st.x,a.z-st.z)-hypot(b.x-st.x,b.z-st.z))[0];
+      if(lk){
+        const a0=Math.atan2(st.z-lk.z,st.x-lk.x),r0=lk.edge(a0),dx=cos(a0),dz=sin(a0),px=lk.x+dx*(r0-.62),pz=lk.z+dz*(r0-.62);
+        const y=lk.y+.18,g=new T.Group();g.position.set(px,y,pz);g.rotation.y=Math.atan2(dx,dz);scene.add(g);
+        mesh(new T.BoxGeometry(3.2,.16,2.3),wood,'桃花岛 · 亲水木台',false,g).position.y=.06;
+        for(const x of [-1.45,1.45]){mesh(new T.BoxGeometry(.1,.56,.1),wood,'桃花岛 · 亲水台栏柱',false,g).position.set(x,.39,.9);for(const z of [-.8,.65])mesh(new T.BoxGeometry(.1,.56,.1),wood,'桃花岛 · 亲水台栏柱',false,g).position.set(x,.39,z);}
+        mesh(new T.BoxGeometry(2.95,.1,.1),wood,'桃花岛 · 亲水台栏',false,g).position.set(0,.68,.9);
+        for(const x of [-1.45,1.45])mesh(new T.BoxGeometry(.1,.1,1.7),wood,'桃花岛 · 亲水台栏',false,g).position.set(x,.68,.05);
+        mesh(new T.BoxGeometry(1.55,.1,.4),wood2,'桃花岛 · 亲水台凳',false,g).position.set(0,.38,-.55);
+      }
+    }
+
     // ── 4. 环山路/登顶路：低矮路肩野花、少量长凳与灯 ───────────────
     {
       const flowerCols=[0xf1c74d,0xefa0b0,0xf6edf0,0xd594c4,0xe88c5d];
