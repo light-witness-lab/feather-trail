@@ -567,7 +567,15 @@ const ChaohuBoat=(()=>{
       // Encode the sheltered green shallows in the existing lake chart.
       // Raising the rendered lake bed here leaks mud through the surface
       // on phones with a 16-bit depth buffer.
-      let depth=Laoshan.bed(x,Laoshan.worldZ(z));
+      const wz=Laoshan.worldZ(z);
+      let depth=Laoshan.bed(x,wz);
+      // The 1:1 Terrarium DEM reports open lake as height 0, not as a
+      // negative depth. The water shader reads this chart as a lake bed,
+      // so zero would make the entire chart rectangle look like a shallow
+      // green flat and mirror fake land. Write real negative depths beyond
+      // the OSM shore, fading from a shallow rim to the open lake.
+      const outside=Laoshan.radius(x,wz);
+      if(outside>=1)depth=-1.15-2.85*min(1,(outside-1)*438/46);
       if(depth<0&&x< -134&&x> -406&&z> -240&&z<64){
         const shelter=min(1,max(0,(.86*x+201-z)/29),(x+406)/45,(-134-x)/36);
         depth+=shelter*max(0,-.72+.31*cos(.054*x+.037*z)+.18*sin(.12*z)-depth);

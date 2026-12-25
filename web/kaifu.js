@@ -609,6 +609,11 @@ const KaifuPark=(()=>{
     }
     near.traverse(o=>{if(o.isMesh)occluders.push(o)});
     group.updateMatrixWorld(true);
+    // Derive the near/far LOD centre from the actual 5.0 temple bounds.
+    // The old hard-coded 4.0 centre (485, 908) is ~700 m from the 5.0
+    // compound, so approaching through the gate switched to the far shell.
+    const lodBox=new T.Box3().setFromObject(near);
+    const lodCentre=lodBox.getCenter(new T.Vector3());
     function plant(u,q,h,r=.24){
       const [a,b]=S.axis(u,q);
       if(S.trail(a,b,true)<1.6||blocked(u,q))return;
@@ -676,7 +681,8 @@ const KaifuPark=(()=>{
       }
     }
     return (x,z)=>{
-      const close=(x-485)**2+(z-908)**2<520**2;
+      const dx=x-lodCentre.x,dz=z-lodCentre.z;
+      const close=dx*dx+dz*dz<520*520;
       near.visible=close;far.visible=!close;
     };
   }

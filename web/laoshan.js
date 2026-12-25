@@ -957,6 +957,15 @@ const Laoshan=(()=>{
       const high=fade((z-outcrop)/210)*(45+23*sin(x*.005+z*.012)+14*cos(x*.021-z*.006));
       return mix(inland,high+min(2,max(-6,(z-outcrop)*.13)),coastFade);
     }
+    // The Terrarium lake is stored as height 0, the same elevation as the
+    // water plane. It is not underwater depth. Keep those cells (and the
+    // zero-height ring just outside the island coast) just below the
+    // surface, otherwise the rectangular terrain tiles z-fight with the
+    // lake and flash as a grid during motion.
+    function terrainRelief(x,z){
+      const y=relief(x,z);
+      return y<=0?min(y,-.8):y;
+    }
     const inlandMeshes=[],isletMeshes=[],patches=[];
     // Horizontal cuts through the actual, continuous island terrain. A 20 m
     // interval stores the lowest vertex on that edge (including both ends).
@@ -1008,11 +1017,11 @@ const Laoshan=(()=>{
       const b={p:[],u:[],c:[],i:[]},stride=nx+1,roadUV=[];
       for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
         const x=x0+dx*i,z=z0+dz*j,idx=j*stride+i;
-        let y=relief(x,z);
+        let y=terrainRelief(x,z);
         // Match the outer 4 m grid along a fine tile's boundary.
         if(z0<144&&dx===2){
-          if((i===0||i===nx)&&j%2)y=(relief(x,z-2)+relief(x,z+2))/2;
-          if((j===0||j===nz)&&i%2)y=(relief(x-2,z)+relief(x+2,z))/2;
+          if((i===0||i===nx)&&j%2)y=(terrainRelief(x,z-2)+terrainRelief(x,z+2))/2;
+          if((j===0||j===nz)&&i%2)y=(terrainRelief(x-2,z)+terrainRelief(x+2,z))/2;
         }
         if(z0<144)roadUV.push((1-radius(x,z))*438-roadDepth(x,z));
         const p=path(x,z);
@@ -1117,7 +1126,7 @@ const Laoshan=(()=>{
       g.rotateX(-PI/2);g.translate(isle?130:-20,0,isle?centre:608);
       const a=g.attributes.position;
       for(let i=0;i<a.count;i++){
-        const x=a.getX(i),z=a.getZ(i),y=relief(x,z);
+        const x=a.getX(i),z=a.getZ(i),y=terrainRelief(x,z);
         const canopy=y>2?6.5+1.9*sin(13*x+z*7):0;
         a.setY(i,y+canopy);
       }

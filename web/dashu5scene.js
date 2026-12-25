@@ -419,10 +419,27 @@ const Dashu5Scene=(()=>{
       const batch=cell(x,z),tint=bloom?0xffbcb4:winter?0xe4efff:0x91ad62;
       for(let j=0;j<min(3,n);j++)batch.leaves.push([x,y+r*.35,z,r*1.5,r,r,tint,j*1.56+.2]);
     }
+    // Keep the 诺亚方舟 walkway above the canopy. A tall tree whose trunk
+    // stands beside the deck can still spread its crown across the whole
+    // railing; turn those trunks into low scrub so the walk stays clear.
+    function bridgeNear(x,z){
+      const b=S.zooBridge;
+      if(!b||x<-900||x>-690||z<-180||z>300)return false;
+      const pts=b.pts;
+      for(let i=1;i<pts.length;i++){
+        const a=pts[i-1],c=pts[i],dx=c[0]-a[0],dz=c[1]-a[1],l=dx*dx+dz*dz;
+        const t=l?max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0;
+        const qx=x-a[0]-dx*t,qz=z-a[1]-dz*t;
+        if(qx*qx+qz*qz<15*15)return true;
+      }
+      return false;
+    }
     function grow(x,z,h,r,skip=false,wild=false){
-      const y=ground(x,z),batch=cell(x,z),w=h*(.54+random()*.32);
+      const oldH=h,y=ground(x,z),batch=cell(x,z),w0=h*(.54+random()*.32);
       const tint=palette[floor(random()*3)],angle=random()*PI;
       if(skip)return;
+      let w=w0;
+      if(bridgeNear(x,z)){h=min(h,4.5);w*=h/oldH}
       // The terrain seed is shared with the obstacle layout. Vary silhouettes
       // and light by stand without consuming more draws from that seed.
       const stand=sin(x*.025+cos(z*.031))+cos(z*.019+x*.012)+angle*.35;
@@ -1327,9 +1344,9 @@ const Dashu5Scene=(()=>{
       let bsx=bpt[0]+bn[0]*5.0,bsz=bpt[1]+bn[1]*5.0;
       if(S.trail(bsx,bsz,true)<1.0||!S.walkable(bsx,bsz)){bsx=bpt[0]-bn[0]*5.0;bsz=bpt[1]-bn[1]*5.0}
       zooSign(bsx,bsz,bpt[0],bpt[1],'诺亚方舟 · 观景桥',[
-        '单臂斜拉桥 · 全长 492 m · 主塔 51 m',
-        'S 形桥身 · 帐篷式遮阳篷 · 0.75×',
-        '桥下猛兽散放区：东北虎 · 非洲狮 · 豹 · 黑熊 · 狼 · 羊',
+        '单臂斜拉桥 · 全长 365 m · 主塔 38.25 m',
+        'S 形桥身 · 帐篷式遮阳篷 · 4 顶',
+        '桥下猛兽散放区：东北虎 · 非洲狮 · 豹 · 羊',
         '在桥上可俯瞰猛兽在林中穿行。'
       ],3.8,1.9);
       // 入口大厅的园区总导览牌：只是“有这回事”，其余展区不建模。
@@ -1346,7 +1363,7 @@ const Dashu5Scene=(()=>{
         '鸟禽 · 水禽　百鸟园 · 孔雀园 · 金刚鹦鹉 · 火烈鸟',
         '大象 · 海狮　亚洲象 · 海狮表演馆',
         '小动物　小熊猫 · 河马 · 马来貘 · 黑麂',
-        '其余展区以导览牌为准，部分展馆仍在补齐。'
+        '其余展区以园区导览为准。'
       ],4.8,2.8);
     }
     // 5.0 百鸟园扩展：官方介绍是「40 种 200 余只」，由天鹅湖、湿地区、

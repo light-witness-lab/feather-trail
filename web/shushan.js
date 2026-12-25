@@ -3161,5 +3161,11 @@ const ShushanLocal=(()=>{
   return {create,assemble,dayFlock,entranceFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
 })();
 
-const SHUSHAN5=(()=>{try{return typeof location!=='undefined'&&new URLSearchParams(location.search).get('v')==='5'}catch{return false}})();
+const SHUSHAN5=(()=>{try{
+  if(typeof location==='undefined')return false;
+  const q=new URLSearchParams(location.search),map=q.get('map');
+  // v=5 is a 大蜀山 target-world switch. It must not leak 5.0 map
+  // captions into 姥山岛 or another map opened with the same URL param.
+  return q.get('v')==='5'&&(!map||map==='shushan'||map==='night');
+}catch{return false}})();
 const Shushan=typeof Dashu==='undefined'?ShushanLocal:SHUSHAN5&&typeof Dashu5!=='undefined'?Dashu5.expand(ShushanLocal):Dashu.expand(ShushanLocal);

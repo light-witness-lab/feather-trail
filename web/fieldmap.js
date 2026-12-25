@@ -446,7 +446,7 @@ const FieldMap=(()=>{
   }
   function open(cam){
     const plan=Trail.parks[cam.place],stations=stops(cam.place);
-    const title=(Shushan.v5?'大蜀山 5.0 预览':plan?.title||'大蜀山')+' · 选站';
+    const title=(Shushan.v5?'大蜀山 5.0':plan?.title||'大蜀山')+' · 选站';
     panel(title,'点地名或地图选位置',
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas>'+
       '<div class="stopPicker"><input id="findStop" type="search" placeholder="搜索站名" aria-label="搜索站名" autocomplete="off">'+
@@ -505,7 +505,7 @@ const FieldMap=(()=>{
     sheet.innerHTML='<div class="mapSurface">'+
       '<canvas id="walkChart" width="720" height="720" aria-label="点选目的地，长按放大微调，放大地图后拖动浏览"></canvas>'+
       '<canvas id="mapLoupe" width="256" height="256" hidden aria-hidden="true"></canvas>'+
-      '<span class="mapScale">'+(Shushan.v5?'0.75× 等比目标 · 本地预览':'游戏内尺度改编 · 非现实等比')+'</span></div>'+
+      '<span class="mapScale">'+(Shushan.v5?'1:1 精确对位 · 44 站 / 254 条路网 / 29 个水体':'游戏内尺度改编 · 非现实等比')+'</span></div>'+
       '<div class="mapRail"><div class="mapTools">'+
       '<button id="mapSize" title="展开大地图" aria-label="展开大地图" aria-pressed="false">'+icon('open')+'</button>'+
       '<button id="mapStops" aria-haspopup="dialog">选站</button>'+

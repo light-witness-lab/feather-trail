@@ -32,7 +32,7 @@ const server=require('../preview/server.cjs').createServer();
     }));
     assert.equal(cards.length,7);
     for(const [id,status,...fits] of cards){
-      assert.equal(status,id==='4'?'接近施工完成':'半施工中');
+      assert.equal(status,id==='4'?'5.0 · 44 站':id==='6'?'1:1 重构':'半施工中');
       assert.ok(fits.every(Boolean),width+' '+id+' '+fits);
     }
     await capture('cards-'+width);
@@ -56,7 +56,7 @@ const server=require('../preview/server.cjs').createServer();
   for(const [i,key] of [[7,'hengpaitou'],[6,'laoshan'],[2,'marsh'],[3,'autumn'],[0,'woods-small'],[1,'orchard'],[4,'shushan'],[5,'night']]){
     if(i===5)await p.tap('#moonlight');else await choose(i);
     await ready(key);
-    assert.equal(await p.innerText('.region[aria-pressed=true] .mapStage'),i===4||i===5?'接近施工完成':'半施工中');
+    assert.equal(await p.innerText('.region[aria-pressed=true] .mapStage'),i===4||i===5?'5.0 · 44 站':i===6?'1:1 重构':'半施工中');
     if(i!==4&&i!==5)assert.match(await p.innerText('[data-scene="4"] .mapStage'),/夜观/);
     if(i===4||i===5)assert.match(await p.getAttribute('[data-scene="4"] img','src'),/menudashu\.webp\?v=[a-f0-9]{12}$/);
     const name=await p.innerText('#destination');
