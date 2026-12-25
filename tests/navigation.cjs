@@ -68,7 +68,7 @@ async function check(browser,map,width,height){
   }
   p.on('pageerror',e=>errors.push(e.message));
   try{
-    const url=new URL(base);url.search='?map='+map+'&season=summer';
+    const url=new URL(base);url.search='?map='+map+'&season=summer&v=4';
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:90000});
     const start=await coords();

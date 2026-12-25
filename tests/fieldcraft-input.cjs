@@ -7,7 +7,7 @@ const url=new URL(process.argv[2]);
 assert.equal(url.protocol,'http:');
 assert.equal(url.hostname,'127.0.0.1');
 assert.ok(url.port&&!url.username&&!url.password);
-url.search='?map=shushan&season=summer';
+url.search='?map=shushan&v=4&season=summer';
 
 async function phone(browser,width,height){
   const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,

@@ -65,7 +65,7 @@ async function checkVideo(p,selector){
     await new Promise(r=>server.listen(0,'127.0.0.1',r));
     const p=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:2});
     const errors=[];p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
-    const url='http://127.0.0.1:'+server.address().port+'/?map=shushan&season=summer&spot=ring';
+    const url='http://127.0.0.1:'+server.address().port+'/?map=shushan&v=4&season=summer&spot=ring';
     await p.goto(url,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:60000});
     p.setDefaultTimeout(9000);

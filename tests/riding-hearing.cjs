@@ -8,7 +8,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.setDefaultTimeout(30000);
-    await p.goto(process.argv[2]+'?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+    await p.goto(process.argv[2]+'?map=shushan&v=4&season=summer',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open);
     const current=()=>p.evaluate(()=>CallTrail.active()?.key);
     await p.tap('#listen');await p.waitForSelector('#callCue');

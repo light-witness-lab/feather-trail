@@ -20,7 +20,7 @@ const {chromium}=require('playwright');
     await page.addInitScript(()=>{
       localStorage.setItem('xy:aiSquad','');localStorage.setItem('xy:gyroEnabled','off');
     });
-    await page.goto('https://xy.test/?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+    await page.goto('https://xy.test/?map=shushan&v=4&season=summer',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4);
     const sample=await page.evaluate(()=>{
       const {x,z,deckOut}=Shushan.tower;

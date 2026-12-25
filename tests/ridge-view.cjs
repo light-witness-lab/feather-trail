@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
   p.on('console',m=>{if(/Shader Error|GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,230))});
   await p.addInitScript(()=>{localStorage.setItem('xy:aiSquad','');localStorage.setItem('xy:gyroEnabled','off')});
-  await p.goto(process.argv[2]+'?map='+map+'&season='+season,{waitUntil:'domcontentloaded'});
+  await p.goto(process.argv[2]+'?map='+map+'&season='+season+'&v=4',{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place>=4);
   const baseHaze=await p.evaluate(()=>World.field.scene.fog.density);
   await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="5"]');

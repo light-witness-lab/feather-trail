@@ -35,7 +35,7 @@ async function inspect(p,aim){
     p.setDefaultTimeout(16000);
     const errors=[];p.on('pageerror',e=>errors.push(e.message));
     for(const site of ['shushan','night','hengpaitou','woods']){
-      await p.goto(base.href+'?map='+site);
+      await p.goto(base.href+'?map='+site+'&v=4');
       await p.waitForFunction(()=>typeof ready!=='undefined'&&ready);
       for(const [width,height] of [[844,390],[390,844],[639,677],[1280,720]]){
         await p.setViewportSize({width,height});await inspect(p,false);

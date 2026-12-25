@@ -7,7 +7,7 @@ const {chromium}=require('playwright');
 (async()=>{
   const base=process.env.TEST_URL||process.argv[2];
   const url=new URL(base||'https://kaifu.test/');
-  for(const [key,value] of Object.entries({map:'shushan',season:'winter',spot:'kaifu'}))url.searchParams.set(key,value);
+  for(const [key,value] of Object.entries({map:'shushan',season:'winter',spot:'kaifu',v:'4'}))url.searchParams.set(key,value);
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
   try{
     const page=await browser.newPage({viewport:{width:1280,height:720},serviceWorkers:'block',reducedMotion:'reduce'});

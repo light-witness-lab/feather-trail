@@ -5,6 +5,7 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 const url=new URL(process.argv[2]||pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
+url.searchParams.set('v','4');
 const local=url.protocol==='file:';
 assert.ok(local||url.protocol==='http:'&&url.hostname==='127.0.0.1');
 

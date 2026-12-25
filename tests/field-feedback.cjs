@@ -7,7 +7,7 @@ assert.equal(url.hostname,'127.0.0.1');
 const errors=[];
 async function check(p){
   p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(12000);
-  await p.goto(url.href+'?map=shushan');
+  await p.goto(url.href+'?map=shushan&v=4');
   const readyField=()=>p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!travel);
   await readyField();
   for(const key of ['i','c','+','-']){
@@ -73,7 +73,7 @@ async function check(p){
   await blocked(/存储卡已满.*首页补给/);
   assert.match(await p.textContent('#packReadout'),/卡已满/);
   await p.keyboard.up('f');
-  await p.goto(url.href);
+  await p.goto(url.href+'?v=4');
   await p.waitForSelector('#enterSite:enabled');
   assert.match(await p.innerText('#enterSite'),/已拍满/);
   assert.deepEqual(await pack(),[5,400,0]);
@@ -110,7 +110,7 @@ async function check(p){
 async function maps(p){
   p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(12000);
   for(const name of ['shushan','night','hengpaitou','laoshan','niujiao','autumn','orchard','woods']){
-    await p.goto(url.href+'?map='+name+(name==='woods'?'&classic=1':''));
+    await p.goto(url.href+'?map='+name+(name==='woods'?'&classic=1':'')+'&v=4');
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready);
     const place=await p.evaluate(()=>habitats[cam.place][0]);
     if(name==='woods')assert.equal(place,'林荫步道');

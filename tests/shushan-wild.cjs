@@ -14,7 +14,7 @@ const {chromium}=require('playwright');
       const file=new URL(r.request().url()).pathname;
       return file==='/api/me'?r.fulfill({json:{enabled:false}}):r.fulfill({path:path.join('web',file==='/'?'index.html':file)});
     });
-    await p.goto('https://wild.test/?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+    await p.goto('https://wild.test/?map=shushan&v=4&season=summer',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4);
     await p.evaluate(()=>World.preload([22,23,1,10,18,160,164,166]));
     const rows=await p.evaluate(()=>{

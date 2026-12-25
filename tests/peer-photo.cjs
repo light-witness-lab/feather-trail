@@ -67,7 +67,7 @@ async function check(browser,origin,offline){
   p.on('console',e=>{if(e.type()==='error'||/Shader Error|CONTEXT_LOST|GL_INVALID/.test(e.text()))errors.push(e.text().slice(0,190))});
   p.on('websocket',ws=>errors.push('Unexpected WebSocket '+ws.url()));
   if(single)p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Unexpected connection '+r.url())});
-  await p.goto((single?pathToFileURL(path.resolve(single)).href:origin+'/')+'?map=shushan&season=summer',
+  await p.goto((single?pathToFileURL(path.resolve(single)).href:origin+'/')+'?map=shushan&v=4&season=summer',
     {waitUntil:'domcontentloaded',timeout:45000});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&cam.season===1);
   assert.equal(await p.evaluate(()=>PeerDemo.stats().players),1);

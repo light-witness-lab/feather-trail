@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
 const url=new URL(process.argv[2]||process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
-url.search='?map=shushan&season=summer';
+url.search='?map=shushan&v=4&season=summer';
 async function check(browser,width,height){
   const touch=width<1000;
   const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,

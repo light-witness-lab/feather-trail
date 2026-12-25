@@ -26,7 +26,7 @@ async function phone(browser,url,width,height){
     await wait(()=>!BirdRace.running);
   };
   try{
-    await p.goto(url+'?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+    await p.goto(url+'?map=shushan&v=4&season=summer',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4,null,{timeout:45000});
     await tap('#kitBtn');
     assert.match(await p.innerText('#kitStats'),/战术赛模拟/);

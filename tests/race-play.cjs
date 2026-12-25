@@ -7,7 +7,7 @@ const {chromium}=require('playwright');
 const source=process.argv[2]||'旷野之翼.html';
 const url=source.startsWith('file:')?new URL(source):pathToFileURL(path.resolve(source));
 assert.ok(url.protocol==='file:'&&!url.hostname);
-url.search='?map=shushan&season=summer';
+url.search='?map=shushan&v=4&season=summer';
 const out=process.env.XY_CAPTURE;
 if(out)fs.mkdirSync(out,{recursive:true});
 const errors=[];

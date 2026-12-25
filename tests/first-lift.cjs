@@ -4,7 +4,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const url=new URL(process.argv[2]);
 assert.equal(url.hostname,'127.0.0.1');
-url.search='?map=shushan&season=summer';
+url.search='?map=shushan&v=4&season=summer';
 (async()=>{
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});
  try{

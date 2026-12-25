@@ -10,7 +10,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
       p.setDefaultTimeout(60000);
       const errors=[];p.on('pageerror',e=>errors.push(e.message));
       try{
-        const u=new URL(base);u.searchParams.set('map','shushan');u.searchParams.set('season','summer');
+        const u=new URL(base);u.searchParams.set('map','shushan');u.searchParams.set('season','summer');u.searchParams.set('v','4');
         await p.goto(u.href,{waitUntil:'domcontentloaded'});
         await p.waitForFunction(()=>typeof ready!=='undefined'&&ready,null,{timeout:90000});
         const r=await p.evaluate(async()=>{

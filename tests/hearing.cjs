@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});
   try{
     const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href);
-    url.searchParams.set('map','shushan');url.searchParams.set('season','summer');
+    url.searchParams.set('map','shushan');url.searchParams.set('season','summer');url.searchParams.set('v','4');
     const p=await browser.newPage({viewport:{width:1280,height:720}});
     const errors=[];p.on('pageerror',e=>errors.push(e.message));
     await p.goto(url.href,{timeout:60000,waitUntil:'domcontentloaded'});

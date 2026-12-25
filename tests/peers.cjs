@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
 const {pathToFileURL}=require('url');
 const url=new URL(process.argv[2]||pathToFileURL(path.resolve('旷野之翼.html')));
 assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');
-url.search='?map=shushan&season=summer';
+url.search='?map=shushan&v=4&season=summer';
 (async()=>{
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});
  try{

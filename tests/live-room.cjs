@@ -36,7 +36,7 @@ async function client(browser,mobile){
 const atField=()=>typeof ready!=='undefined'&&ready&&!dialog.open&&cam.place===4&&cam.season===1;
 async function join(p,home,name,team){
   const press=s=>home?p.tap(s):p.click(s);
-  await p.goto(base.href+(home?'':'?map=shushan&season=summer'),{waitUntil:'domcontentloaded'});
+  await p.goto(base.href+(home?'':'?map=shushan&v=4&season=summer'),{waitUntil:'domcontentloaded'});
   if(!home){
     await p.waitForFunction(atField);
     assert.ok(await p.evaluate(()=>!LiveRoom.self&&PeerDemo.poses().length===1));

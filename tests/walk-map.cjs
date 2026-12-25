@@ -11,7 +11,7 @@ const url=new URL(process.env.TEST_URL||pathToFileURL(path.resolve('旷野之翼
    const tap=s=>touch?p.tap(s):p.click(s);
    const shot=async name=>{if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,name+width+'.jpg'),quality:92})};
    const point=async (sel,id=1)=>{const r=await p.locator(sel).boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2,id}};
-   url.searchParams.set('map',map);url.searchParams.set('season','summer');
+   url.searchParams.set('map',map);url.searchParams.set('season','summer');url.searchParams.set('v','4');
    await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:120000});
    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:120000});
    await p.waitForTimeout(450);

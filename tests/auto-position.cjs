@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
 const url=new URL(process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')));
-url.search='?map=shushan&season=summer';
+url.search='?map=shushan&v=4&season=summer';
 (async()=>{
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
  try{

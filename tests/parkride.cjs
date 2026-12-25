@@ -7,7 +7,7 @@ const {chromium}=require('playwright');
 (async()=>{
   const base=process.env.TEST_URL||process.argv[2];
   const url=new URL(base||'https://parkride.test/');
-  url.search='?map=shushan&season=summer';
+  url.search='?map=shushan&v=4&season=summer';
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
   try{
     const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,

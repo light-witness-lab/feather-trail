@@ -3163,9 +3163,11 @@ const ShushanLocal=(()=>{
 
 const SHUSHAN5=(()=>{try{
   if(typeof location==='undefined')return false;
-  const q=new URLSearchParams(location.search),map=q.get('map');
-  // v=5 is a 大蜀山 target-world switch. It must not leak 5.0 map
-  // captions into 姥山岛 or another map opened with the same URL param.
-  return q.get('v')==='5'&&(!map||map==='shushan'||map==='night');
+  const q=new URLSearchParams(location.search),map=q.get('map'),v=q.get('v');
+  // 5.0 is now the default mountain world. ?v=4 keeps the previous 4.0
+  // build for comparison and regression. The production cache-buster also
+  // uses v=<build>, so only an explicit v=4 opts out; other maps ignore
+  // the mountain switch entirely.
+  return (!map||map==='shushan'||map==='night')&&v!=='4';
 }catch{return false}})();
 const Shushan=typeof Dashu==='undefined'?ShushanLocal:SHUSHAN5&&typeof Dashu5!=='undefined'?Dashu5.expand(ShushanLocal):Dashu.expand(ShushanLocal);

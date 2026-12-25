@@ -1,6 +1,6 @@
 // CHROME_CHANNEL=chrome python3 tests/loopback.py tests/mobile-gpu.cjs
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
-const url=new URL('?map=shushan&season=summer',process.argv[2]);
+const url=new URL('?map=shushan&v=4&season=summer',process.argv[2]);
 assert.equal(url.hostname,'127.0.0.1');
 async function check(browser,mode){
   const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:3,

@@ -10,7 +10,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
       const file=new URL(r.request().url()).pathname;
       return file==='/api/me'?r.fulfill({json:{enabled:false}}):r.fulfill({path:path.join('web',file==='/'?'index.html':file)});
     });
-    await p.goto('https://walk.test/?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+    await p.goto('https://walk.test/?map=shushan&v=4&season=summer',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&!dialog.open,null,{timeout:70000});
     const tap=id=>p.tap(id,{timeout:7500});
     await tap('#minimap');

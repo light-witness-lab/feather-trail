@@ -22,7 +22,7 @@ assert.equal(url.protocol,'http:');
             }catch{}
           });
           const to=new URL(url);
-          if(entry==='link')to.search='?map=shushan&season=summer';
+          if(entry==='link')to.search='?map=shushan&v=4&season=summer';
           await p.goto(to.href,{waitUntil:'domcontentloaded'});
           if(entry!=='link'){
             if(entry==='home-race')await p.tap('#hostRace');

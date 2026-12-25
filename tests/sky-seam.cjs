@@ -21,7 +21,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url');
   };
   const results=[];
   for(const [map,season] of [['shushan','summer'],['shushan','autumn'],['shushan','winter'],['shushan','spring'],['night','summer']]){
-    await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?map='+map+'&season='+season,{waitUntil:'domcontentloaded'});
+    await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?map='+map+'&season='+season+'&v=4',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place>=4);
     if(map==='shushan'&&season==='summer'){
       await p.tap('#peerBadge');await p.tap('[data-squad="allies"]');await p.tap('#peerDone');
@@ -84,7 +84,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url');
   // Test a real foreground silhouette against the centre of each sun.
   // An additive or transparent post-pass would make the black card glow.
   for(const [map,x,y,z] of [['shushan',.45,.45,-1],['autumn',.601,.308,-.799],['hengpaitou',-.8,.86,-.48]]){
-    await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?map='+map+'&season=summer',{waitUntil:'domcontentloaded'});
+    await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?map='+map+'&season=summer&v=4',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready);
     const [open,covered]=await p.evaluate(([x,y,z])=>{
       ready=false;

@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const url=new URL(process.argv[2]);
 assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port&&!url.username&&!url.password);
-url.search='?map=shushan&season=summer';
+url.search='?map=shushan&v=4&season=summer';
 url.hash='';
 (async()=>{
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true,args:['--disable-background-networking']});

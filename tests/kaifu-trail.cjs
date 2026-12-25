@@ -30,7 +30,10 @@ function checkTrail(){
   }
   if(S.big){
     const mapPath=line=>line.map(([u,q])=>S.axis(u,q));
-    const lookout=S.axis(0,-72),entry=mapPath(KaifuPark.paths[0]);
+    // ?spot=kaifu spawns at station 20 (开福寺观景台), now at q=-125;
+    // q=-72 is the intervening road node, not the lookout.
+    const station20=S.stations[20];
+    const lookout=[station20.x,station20.z],entry=mapPath(KaifuPark.paths[0]);
     ensure(same([cam.x,cam.z],lookout),'missed lookout');
     walk('avenue',[entry[0]]);
     const y=cam.y;
@@ -75,7 +78,7 @@ function checkTrail(){
   try{
     for(const touch of [false,true]){
       const season=touch?'summer':'winter';
-      url.search='?map=shushan&season='+season+'&spot=kaifu';
+      url.search='?map=shushan&v=4&season='+season+'&spot=kaifu';
       const page=await browser.newPage({viewport:touch?{width:844,height:390}:{width:1366,height:768},
         hasTouch:touch,isMobile:touch,reducedMotion:'reduce',serviceWorkers:'block'});
       const errors=[];

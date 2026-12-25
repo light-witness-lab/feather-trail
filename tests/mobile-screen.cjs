@@ -60,7 +60,7 @@ async function check(browser,mode){
   try{
     p.setDefaultTimeout(12000);
     await p.addInitScript(installScreen,mode);
-    const url=new URL(base);url.search=direct?'?map=shushan&season=summer':'';
+    const url=new URL(base);url.search=direct?'?map=shushan&v=4&season=summer':'';
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:60000});
     if(!direct){
       assert.deepEqual((await read()).entries,[]);

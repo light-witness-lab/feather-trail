@@ -21,7 +21,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
     const tap=id=>p.locator('#'+id).tap({timeout:6000});
     await p.addInitScript(()=>localStorage.setItem('xy:aiSquad',''));
     const url=new URL(base||'https://cycle.test/');
-    url.search='?map=shushan&season=summer';
+    url.search='?map=shushan&v=4&season=summer';
     await p.goto(url.href,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open&&FieldDrive.fleet?.visible,null,{timeout:60000});
     await shot('north');

@@ -19,7 +19,7 @@ async function run(browser,width,height,touch,site,season,bird){
    window.orientSample=(alpha,beta)=>dispatchEvent(Object.assign(new Event('deviceorientation'),{alpha,beta,gamma:0}));
   });
   const shot=async label=>{if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'pursuit-'+label+width+'.jpg'),quality:95,scale:'css'})};
-  url.searchParams.set('map',site);url.searchParams.set('season',season);
+  url.searchParams.set('map',site);url.searchParams.set('season',season);url.searchParams.set('v','4');
   url.searchParams.set('spot','ring');
   await p.goto(url.href);await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&group.length>0);
   const tap=s=>touch?p.tap(s):p.click(s);

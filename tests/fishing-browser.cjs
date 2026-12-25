@@ -9,7 +9,7 @@ const server=require('../preview/server.cjs').createServer();
     const p=await browser.newPage({viewport:{width:960,height:540},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.goto('http://127.0.0.1:'+server.address().port+'/?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+    await p.goto('http://127.0.0.1:'+server.address().port+'/?map=shushan&v=4&season=summer',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>window.XY_ENTERED&&typeof ready!=='undefined'&&ready&&cam.place===4&&!dialog.open,null,{timeout:90000});
     const result=await p.evaluate(async()=>{
       FramePace.frame=()=>false;PeerDemo.mode('off');lower(true);Pursuit.reset();clearFocus();hideTips();

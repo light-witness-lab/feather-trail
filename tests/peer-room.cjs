@@ -60,7 +60,7 @@ const {createServer}=require('../preview/server.cjs');
     await p.click('[data-ai="1"]');await p.click('[data-ai="4"]');
     assert.deepEqual(await roster(),[0,4]);
     await p.click('#peerDone');
-    await p.goto(base+'?map=night&season=winter');
+    await p.goto(base+'?map=night&v=4&season=winter');
     await readyAt(5);
     assert.deepEqual(await roster(),[0,4]);
     await p.click('#place');await p.click('[data-scene="2"]');

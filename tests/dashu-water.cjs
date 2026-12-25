@@ -9,7 +9,7 @@ async function check(browser,night){
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(/GL_INVALID|CONTEXT_LOST|Shader Error/i.test(m.text()))errors.push(m.text())});
   try{
-    await page.goto(new URL(night?'?map=night&season=winter':'?map=shushan&season=summer',site).href);
+    await page.goto(new URL(night?'?map=night&v=4&season=winter':'?map=shushan&v=4&season=summer',site).href);
     await page.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:75000});
     const data=await page.evaluate(()=>{
       FramePace.frame=()=>false;

@@ -9,7 +9,7 @@ assert.equal(url.hostname,'127.0.0.1');
  const snap=async name=>{if(out)await p.screenshot({path:out+'/'+name+'.jpg',quality:92})};
  p.on('pageerror',e=>{errs.push(e.message);console.error(e.stack?.slice(0,220))});p.setDefaultTimeout(11000);
  try{
-   await p.goto(url.href+'?map=shushan&spot=ring&season=summer',{waitUntil:'domcontentloaded'});
+   await p.goto(url.href+'?map=shushan&v=4&spot=ring&season=summer',{waitUntil:'domcontentloaded'});
    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4,null,{timeout:30000});
    await snap('home');await tap('#motor');await snap('garage');
    assert.deepEqual(await p.locator('[data-car]').evaluateAll(nodes=>nodes.map(n=>n.dataset.car)),['bike']);

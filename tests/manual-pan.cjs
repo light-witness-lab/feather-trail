@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const url=new URL(process.argv[2]);
 assert.equal(url.hostname,'127.0.0.1');
-url.search='?map=shushan&season=summer&spot=ring';
+url.search='?map=shushan&v=4&season=summer&spot=ring';
 async function run(browser,touch){
   const width=touch?844:1366,height=touch?390:768;
   const ctx=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,reducedMotion:'reduce'});

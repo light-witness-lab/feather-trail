@@ -146,7 +146,7 @@ function checkPaths(){
         reducedMotion:'reduce',serviceWorkers:'block'});
       const errors=[];
       p.on('pageerror',e=>errors.push(e.message));
-      await p.goto(url+'?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+      await p.goto(url+'?map=shushan&v=4&season=summer',{waitUntil:'domcontentloaded'});
       await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4);
       console.log(width,await p.evaluate(checkPaths));
       assert.deepEqual(errors,[]);

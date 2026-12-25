@@ -39,7 +39,7 @@ assert.match(url,/^(file:\/\/|http:\/\/127\.0\.0\.1:)/);
     await p.tap('#place');await p.tap('#returnSite');
     assert.ok(await note.isHidden());
     assert.equal(await fact(),third);
-    await p.goto(url+'?map=night');
+    await p.goto(url+'?map=night&v=4');
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready);
     const fourth=await fact();
     // Loading from a direct URL remembers the previous visits, including
