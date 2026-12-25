@@ -228,7 +228,7 @@ const Atlas=(()=>{
     const priority=i===(place??4)?'high':'low';
     return '<button class="region" data-scene="'+i+'"><img alt="" fetchpriority="'+priority+'" src="'+path(art)+'">'+
       '<span>'+data[i][0]+'</span><b class="mapStage">'+
-      (i===4?summit+'44 站 · 全山':i===6?'1:1 重构':excavator+'半施工中')+'</b></button>';
+      (i===4?summit+'44 站 · 全山':i===6?'1:1 重构':excavator+'可游览')+'</b></button>';
   }
   function open(place,enter){
     current=place;
