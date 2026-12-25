@@ -221,10 +221,12 @@ const FieldMap=(()=>{
       line(basin.outline);g.closePath();
       g.fillStyle='#286c80';g.fill();g.strokeStyle='#76aba8';g.lineWidth=2;g.stroke();
     }
-    for(const {points,land} of WestPark.shorelines){
-      line(points.map(([x,z])=>[x+S.wx,z+S.wz]));g.fillStyle=land?'#73965e':'#3894a6';g.fill();
+    if(!S.v5){
+      for(const {points,land} of WestPark.shorelines){
+        line(points.map(([x,z])=>[x+S.wx,z+S.wz]));g.fillStyle=land?'#73965e':'#3894a6';g.fill();
+      }
+      Foothills.chart(g,px,pz,shushanScale);
     }
-    Foothills.chart(g,px,pz,shushanScale);
     g.beginPath();
     for(let x=237;x<580;x+=7)g.lineTo(px(x),pz(S.lavaZ(x)));
     g.strokeStyle='#949184';g.lineWidth=5;g.stroke();
@@ -232,19 +234,24 @@ const FieldMap=(()=>{
       line(points);g.strokeStyle=shadow?'#223525':kind==='avenue'?'#e9e5d6':kind==='steps'?'#fff4d8':width>=4?'#e7c389':'#bcc999';
       g.lineWidth=(kind==='avenue'?4:width*.69)/Math.sqrt(zoom)+(shadow?2/zoom:0);g.stroke();
     }
-    const [gx,gz]=S.axis(0,0);
-    g.save();g.translate(px(gx),pz(gz));g.rotate(-S.bearing);
-    KaifuPark.chart(g,shushanScale);
-    g.restore();
+    if(!S.v5){
+      const [gx,gz]=S.axis(0,0);
+      g.save();g.translate(px(gx),pz(gz));g.rotate(-S.bearing);
+      KaifuPark.chart(g,shushanScale);
+      g.restore();
+    }else{
+      g.beginPath();g.arc(px(S.tower.x),pz(S.tower.z),5.2,0,Math.PI*2);g.fillStyle='#e7d7a4';g.fill();
+      g.strokeStyle='#2b4435';g.lineWidth=2;g.stroke();
+    }
     for(const {x,z} of S.stations){
       g.beginPath();g.arc(px(x),pz(z),4.4/zoom,0,Math.PI*2);
       g.fillStyle='#ffdb83';g.fill();g.strokeStyle='#122e22';g.lineWidth=2/zoom;g.stroke();
     }
   }
   function relief(){
-    shushanScale=Shushan.big?size/3720:1.125;
-    shushanLeft=Shushan.big?-1980:Shushan.westEdge-10;
-    shushanTop=Shushan.big?-1860:-310;
+    shushanScale=Shushan.big?(Shushan.v5?size/3880:size/3720):1.125;
+    shushanLeft=Shushan.big?(Shushan.v5?-2460:-1980):Shushan.westEdge-10;
+    shushanTop=Shushan.big?(Shushan.v5?-2070:-1860):-310;
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
     if(Shushan.big)return massif(g);
@@ -439,7 +446,7 @@ const FieldMap=(()=>{
   }
   function open(cam){
     const plan=Trail.parks[cam.place],stations=stops(cam.place);
-    const title=(plan?.title||'大蜀山')+' · 选站';
+    const title=(Shushan.v5?'大蜀山 5.0 预览':plan?.title||'大蜀山')+' · 选站';
     panel(title,'点地名或地图选位置',
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas>'+
       '<div class="stopPicker"><input id="findStop" type="search" placeholder="搜索站名" aria-label="搜索站名" autocomplete="off">'+
@@ -497,7 +504,8 @@ const FieldMap=(()=>{
     sheet.id='walkMap';sheet.hidden=true;sheet.setAttribute('aria-label','实时地图');
     sheet.innerHTML='<div class="mapSurface">'+
       '<canvas id="walkChart" width="720" height="720" aria-label="点选目的地，长按放大微调，放大地图后拖动浏览"></canvas>'+
-      '<canvas id="mapLoupe" width="256" height="256" hidden aria-hidden="true"></canvas></div>'+
+      '<canvas id="mapLoupe" width="256" height="256" hidden aria-hidden="true"></canvas>'+
+      '<span class="mapScale">'+(Shushan.v5?'0.75× 等比目标 · 本地预览':'游戏内尺度改编 · 非现实等比')+'</span></div>'+
       '<div class="mapRail"><div class="mapTools">'+
       '<button id="mapSize" title="展开大地图" aria-label="展开大地图" aria-pressed="false">'+icon('open')+'</button>'+
       '<button id="mapStops" aria-haspopup="dialog">选站</button>'+

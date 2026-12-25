@@ -81,8 +81,8 @@ const Foothills=(()=>{
     g.fillStyle='#639abd';g.fillRect(px(154),pz(-1506),3,236*s);
     g.beginPath();g.arc(px(zoo[0]-554),pz(zoo[1]+508),5,0,PI*2);g.fill();
   }
-  function build({T,scene,texture,grow,bush,twig,singer,water,obstacles,occluders,seats,night,winter,season}){
-    const S=Shushan,world=scene,tree=grow,shrub=bush;
+  function build({T,scene,texture,grow,bush,twig,singer,water,obstacles,occluders,seats,night,winter,season,worldS=null}){
+    const S=worldS||Shushan,world=scene,tree=grow,shrub=bush;
     let dx,dz;
     function place(offset){
       [dx,dz]=offset;
