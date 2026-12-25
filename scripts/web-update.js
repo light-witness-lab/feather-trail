@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['北门按实拍重做四柱三门灰石牌坊（蜀山森林公园）；南门高石挡墙夹窄道、上山石阶与招牌；祥云广场/月季园/桃花岛/苇荡渔音升级','大蜀山 5.0 成为默认入口（?v=4 回看 4.0）：44 站、254 条路网与 29 个水体按统一比例精确对位','姥山岛岸线闪边、湖面大方块与水库深坑修复，三处小湾焕新'];
+  const notes=['山顶石铺观景广场/小卖铺；桥头平台、桥下黑熊水池与白虎；动物园孔雀园；西扩小湖睡莲与桃花岛亲水台；山路野花','北门按实拍重做四柱三门灰石牌坊（蜀山森林公园）；南门高石挡墙夹窄道、上山石阶与招牌；祥云广场/月季园/桃花岛/苇荡渔音升级','大蜀山 5.0 成为默认入口（?v=4 回看 4.0）：44 站、254 条路网与 29 个水体按统一比例精确对位'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
