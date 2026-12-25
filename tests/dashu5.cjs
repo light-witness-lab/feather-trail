@@ -58,7 +58,11 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       const bridgePlan=ParkRoute.planTo(bp0[0],bp0[1],bp1);
       const bridge={len:+bb.total.toFixed(0),n:bb.pts.length,rise:+(bb.ys[bi]-S.ground(bb.pts[bi][0],bb.pts[bi][1])).toFixed(1),
         floor:+(S.floor(bb.pts[bi][0],bb.pts[bi][1])-bb.ys[bi]).toFixed(2),plan:bridgePlan?bridgePlan.length:0};
-      return {n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,bridge,
+      const tt=S.tower,ta=tt.start-.09,tb=tt.start+5.42;
+      const tg=[tt.x+Math.cos(ta)*(tt.stairOut+.5),tt.z+Math.sin(ta)*(tt.stairOut+.5)];
+      const td=[tt.x+Math.cos(tb)*3.6,tt.z+Math.sin(tb)*3.6];
+      const towerClimb={gate:S.walkable(tg[0],tg[1]),gateFloor:+S.floor(tg[0],tg[1]).toFixed(1),top:S.walkable(td[0],td[1]),topFloor:+S.floor(td[0],td[1]).toFixed(1),topY:tt.top};
+      return {n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,bridge,towerClimb,xiangyun:[S.stations[25].x,S.stations[25].z,S.stations[25].H],
         range:[Math.min(...S.stations.map(s=>s.H)),Math.max(...S.stations.map(s=>s.H))],
         names:S.stations.slice(12,20).map(s=>s.name),bad,ntree,canopy,ferns,
         route:+S.roadMetres.toFixed(0),bounds:[S.westEdge,S.bank(0),S.north,S.limit],tower:S.tower.x+','+S.tower.z,
@@ -80,6 +84,8 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     for(const s of data.out){assert.ok(s.w&&s.zone!=null&&s.c&&Math.abs(s.f-s.H)<.15);assert.ok(s.t<2);}
     for(let i=0;i<44;i++)assert.ok(data.out[i].zone===i,i);
     assert.ok(data.tower);assert.ok(data.bounds[1]-data.bounds[0]===3880);
+    assert.deepEqual(data.xiangyun,[-1485.9,-245.3,39.2],'祥云广场 is at the real 枫林路 entrance');
+    assert.deepEqual(data.towerClimb,{gate:true,gateFloor:211,top:true,topFloor:229,topY:229},'TV tower spiral stair + ring lookout are walkable');
     // TV tower/service hall now sit on the 5.0 211 m pad, not the old 213 m
     // (4.0 262 m) datum; the 4.0 WestPark lake/boardwalk overlay is gone.
     assert.equal(data.towerGap,0,'TV tower base sits on the ground');

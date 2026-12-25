@@ -13,8 +13,9 @@ const http=readFileSync(path.join(base,'deploy/version-http.conf'),'utf8');
 const routes=readFileSync(path.join(base,'deploy/version-server.conf'),'utf8');
 const files=readdirSync(src,{recursive:true}).filter(f=>statSync(path.join(src,f)).isFile()).sort();
 const hash=data=>createHash('sha256').update(data).digest('hex');
+const license=readFileSync(path.join(base,'LICENSE'));
 const sources=files.map(f=>[f,hash(read(f))]);
-const build=hash(JSON.stringify([sources,watch,reload,http,routes,hash(readFileSync(fileURLToPath(import.meta.url)))])).slice(0,16);
+const build=hash(JSON.stringify([sources,watch,reload,http,routes,hash(readFileSync(fileURLToPath(import.meta.url))),hash(license)])).slice(0,16);
 mkdirSync(path.dirname(dest),{recursive:true});
 const temp=mkdtempSync(dest+'.stage-');
 // Preserve classic-script order, including the early session handshake, map
@@ -86,6 +87,7 @@ try{
     writeFileSync(out,data);
   }
   writeFileSync(path.join(temp,'version.json'),JSON.stringify({game:'feather-trail',build})+'\n');
+  writeFileSync(path.join(temp,'LICENSE'),license);
   if(existsSync(dest)){
     if(JSON.parse(readFileSync(path.join(dest,'version.json'))).game!=='feather-trail')throw Error('Unexpected dist/online');
     renameSync(dest,temp+'.previous');

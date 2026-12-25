@@ -26,7 +26,7 @@ instructions = f"""旷野之翼 · Wings of the Wild {version} · Web 离线版
 首页点「微距拍虫」也能直接拍虫。点复眼对焦，绿框亮起后按快门。点「飞版」或按 T 等待起飞，按住快门或空格最多连拍三张。
 存档保存在当前浏览器中。移动文件或更换浏览器前，请分别在「我的图鉴 → 备份与恢复」和「微距 → 相册 → 备份」导出观鸟和昆虫记录。
 
-原创代码采用 MIT 许可，详见 LICENSE。第三方素材许可见 SOURCES.md。
+原创代码采用 MIT + NO CLAUDE 许可（MITNC-1.0），详见 LICENSE。第三方素材许可见 SOURCES.md。
 录音署名及各自的许可见 art/recordings.json，部分录音仅限非商业使用。
 项目主页 https://github.com/light-witness-lab/feather-trail
 """

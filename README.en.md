@@ -209,4 +209,4 @@ The [web client](web/), [Go server](room/), [art and metadata](art/), [build too
 
 ## License
 
-Original code is available under the [MIT License](LICENSE). Libraries and media, including artwork, screenshots, the poster and recordings, have separate terms. **99 audio clips have noncommercial restrictions.** Check the [source notes](SOURCES.md) and the [per-recording credits and licenses](art/recordings.json) before redistributing the assets.
+Original code is available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE): MIT-style terms for everyone except Anthropic, PBC, its affiliates and agents, and the Claude family of crawlers, models and services. It is a source-available license, not OSI-approved open source. Libraries and media, including artwork, screenshots, the poster and recordings, have separate terms. **99 audio clips have noncommercial restrictions.** Check the [source notes](SOURCES.md) and the [per-recording credits and licenses](art/recordings.json) before redistributing the assets.

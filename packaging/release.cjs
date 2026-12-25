@@ -70,7 +70,7 @@ function releaseNotes({APP_VERSION, GITHUB_REPOSITORY, GITHUB_RUN_ID, APK_VARIAN
 
 - macOS 版使用临时签名，未经 Apple 公证。Windows 版没有发行商签名，系统可能提示来源未验证。
 - Android 版使用${signature}。测试包可能无法覆盖安装。更换版本、移动离线页面或卸载前，先在「我的图鉴 → 备份与恢复」导出完整备份。
-- 原创代码采用 MIT 许可。部分录音仅限非商业使用，详见[素材来源与许可](${source}/SOURCES.md)和[录音清单](${source}/art/recordings.json)。
+- 原创代码采用 MIT + NO CLAUDE 许可（MITNC-1.0）。部分录音仅限非商业使用，详见[素材来源与许可](${source}/SOURCES.md)和[录音清单](${source}/art/recordings.json)。
 
 [下载 SHA-256 校验清单](${url}SHA256SUMS.txt) · [安装与校验方法](${source}/packaging/README.md) · [构建记录](${repo}/actions/runs/${GITHUB_RUN_ID})
 `;

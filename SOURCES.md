@@ -2,7 +2,7 @@
 
 ## 许可范围
 
-[MIT 许可](LICENSE)适用于本项目原创代码。录音、图像、模型、点云、截图、海报和第三方库按各自的许可或声明使用。这里列出素材来源、参考资料和制作方式。生成提示词与出处说明本身不授予额外的素材使用权。未注明开放许可的素材如需单独提取或另行分发，请先向权利人确认授权。品牌和商标归各自权利人所有。
+[MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)适用于本项目原创代码：MIT 式授权，但 Anthropic, PBC 及其关联方、代理与 Claude 相关系统被明确排除，且不授予文本与数据挖掘权；它是 source-available 许可，不是 OSI 认证的开源许可。录音、图像、模型、点云、截图、海报和第三方库按各自的许可或声明使用。这里列出素材来源、参考资料和制作方式。生成提示词与出处说明本身不授予额外的素材使用权。未注明开放许可的素材如需单独提取或另行分发，请先向权利人确认授权。品牌和商标归各自权利人所有。
 
 - 内置 [Three.js 0.160.1](web/three.js) 保留原有 MIT 许可及署名。
 - 真人房的 Go 依赖及校验值见 [go.mod](room/go.mod) 和 [go.sum](room/go.sum)。[Gorilla WebSocket v1.5.4-0.20250319132907-e064f32e3674](https://github.com/gorilla/websocket/blob/e064f32e3674/LICENSE) 使用 BSD-2-Clause 许可，[go-sqlite3 v1.14.22](https://github.com/mattn/go-sqlite3/blob/v1.14.22/LICENSE) 使用 MIT 许可。[x/crypto v0.25.0](https://github.com/golang/crypto/blob/v0.25.0/LICENSE)、[x/net v0.26.0](https://github.com/golang/net/blob/v0.26.0/LICENSE) 和 [x/sys v0.22.0](https://github.com/golang/sys/blob/v0.22.0/LICENSE) 使用 BSD-3-Clause 许可。

@@ -101,4 +101,4 @@ Android 使用 JDK 17、Gradle 8.9、Android SDK 35 和 Build Tools 35.0.0。在
 gradle --no-daemon -p packaging/android :app:assembleDebug
 ```
 
-应用图标复用游戏里的金色飞鸟。更新标志后，在根目录安装开发依赖并执行 `node packaging/icons/build.mjs`。各安装包附带原创代码的 [MIT 许可](../LICENSE)、[素材来源](../SOURCES.md)和[录音清单](../art/recordings.json)。其中 99 段录音含非商业使用条款。
+应用图标复用游戏里的金色飞鸟。更新标志后，在根目录安装开发依赖并执行 `node packaging/icons/build.mjs`。各安装包附带原创代码的 [MIT + NO CLAUDE 许可（MITNC-1.0）](../LICENSE)、[素材来源](../SOURCES.md)和[录音清单](../art/recordings.json)。其中 99 段录音含非商业使用条款。

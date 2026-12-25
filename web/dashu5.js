@@ -32,7 +32,7 @@ const Dashu5=(()=>{
     '开福寺山门':'穿过山门进入寺院，回望玉兰大道和远处的主峰。',
     '开福寺观景台':'向西看主峰和电视塔，山下的道路与寺院的屋脊同框。',
     '合肥野生动物园':'动物园的山门广场接着望江西路，沿路向东可到南门和开福寺。',
-    '大蜀山电视塔':'塔立在主峰南侧，环廊外沿能看见整片森林和城市的屋顶。'
+    '大蜀山电视塔':'塔立在主峰南侧，沿塔外螺旋梯可上环形瞭望台；塔顶环廊外沿能看见整片森林和城市的屋顶。'
   };
   const ascentNames=new Set(['北山口','南坡花谷','西峰云台','大蜀山电视塔','西岭远眺','登山石阶']);
   // Entrance cameras and gate headings follow the actual first segment of
@@ -186,13 +186,22 @@ const Dashu5=(()=>{
     return h;
   }
   const naturalGround=ground;
-  function floor(x,z){if(zooBridge){const by=zooBridge.heightAt(x,z);if(by!==null)return by;}return ground(x,z);}
+  function floor(x,z){const ty=towerFloor(x,z);if(ty!==undefined)return ty;if(zooBridge){const by=zooBridge.heightAt(x,z);if(by!==null)return by;}return ground(x,z);}
   function walkable(x,z){
     if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
     if(basin(x,z,1.012))return false;
     if(court(x,z)&&KaifuPark.blocked(...campus(x,z))&&trail(x,z,true)>-.05)return false;
     if(Foothills5.blocked(x-zooDx,z-zooDz)&&trail(x,z,true)>-.05)return false;
-    if(hypot(x-tower.x,z-tower.z)<tower.stairOut+1.7)return false;
+    if(hypot(x-tower.x,z-tower.z)<tower.stairOut+.32){
+      if(towerFloor(x,z)!==undefined)return true;
+      const r=hypot(x-tower.x,z-tower.z);
+      // The stair gate at the east side is the only way into the tower.
+      if(r>tower.stairOut){
+        const t=towerTurn(x,z);
+        return t<tower.landing||t>2*PI-tower.entry;
+      }
+      return false;
+    }
     return true;
   }
   // 4.0 开福寺 local frame, moved to the 5.0 target gate. The old local
@@ -227,6 +236,24 @@ const Dashu5=(()=>{
   const tower={...oldTower,x:stations[11].x-9,z:stations[11].z-1,base:towerBase,top:towerBase+18,perch:towerBase+96,
     station:{x:stations[11].x-22.5,z:stations[11].z-1,halfX:5.5,halfZ:12}};
   tower.stairY=a=>oldTower.stairY(a)+towerBase-base.peak;
+  // 电视塔的螺旋楼梯和塔顶环形瞭望廊（4.0 原版可走）在 5.0 搬家时被
+  // walkable 挡掉了。恢复 towerFloor/towerTurn：沿外圈楼梯上塔顶环廊，
+  // 从东侧入口可进，其余栏板不可翻越；层高用 5.0 的 towerBase=211 m。
+  const towerTurn=(x,z)=>{
+    const a=Math.atan2(z-tower.z,x-tower.x)-tower.start;
+    return (a%(PI*2)+PI*2)%(PI*2);
+  };
+  function towerFloor(x,z){
+    const dx=x-tower.x,dz=z-tower.z,r=hypot(dx,dz);
+    if(r<tower.deckIn||r>tower.stairOut)return undefined;
+    if(r<=tower.deckOut)return tower.top;
+    const t=towerTurn(x,z);
+    if(r<tower.stairIn)return abs(t-tower.turn)<tower.landing?tower.top:undefined;
+    if(t<=tower.turn)return tower.stairY(t);
+    if(t<tower.turn+tower.landing)return tower.top;
+    if(t>PI*2-tower.entry)return tower.base;
+    return undefined;
+  }
   const pavilion={x:stations[10].x,z:stations[10].z};
   // Little paths that reach a station which the road survey placed a few
   // metres off the nearest track. They are part of the walk graph too.
