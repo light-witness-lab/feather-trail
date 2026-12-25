@@ -326,6 +326,10 @@ const Laoshan=(()=>{
   const inPlot=(x,z)=>inHotelBox(x,z)||terrace(x,z)<1.15||inCourt(x,z);
   // 姥山水库 (small reservoir west of the village in the satellite image).
   const pond={x:-161,z:-234,rx:10,rz:6.5};
+  // The 1:1 DEM puts this shelf at ~20 m. The old 1.0-era code carved the
+  // pond down to the lake datum (0 m), leaving a 21 m crater in the village.
+  // Keep its surface a metre below the local ring path instead.
+  const pondWater=19.1;
   const pondD=(x,z)=>hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz);
   const pondLoop=(x,z)=>abs(hypot((x-pond.x)/16,(z-pond.z)/11.5)-1)*13;
   const pools=[[78,-394,43,34],[165,-668,29,39]];
@@ -544,7 +548,7 @@ const Laoshan=(()=>{
       }
     }
     // 姥山水库: the small reservoir west of the village (from the satellite).
-    if(abs(x-pond.x)<20&&abs(z-pond.z)<16)y=mix(y,-.95,fade((1.5-pondD(x,z))/.9));
+    if(abs(x-pond.x)<20&&abs(z-pond.z)<16)y=mix(y,pondWater-1.05,fade((1.5-pondD(x,z))/.9));
     for(const [u,v,w,d] of pools){
       if(abs(x-u)<w*1.5&&abs(z-v)<d*1.5)
         y=mix(y,-1.5,fade((1.32-hypot((x-u)/w,(z-v)/d))/.56));
@@ -562,6 +566,7 @@ const Laoshan=(()=>{
     abs(x-hotel.x)<100&&abs(z-hotel.z)<105?hotelFloor(x,z):bed(x,z);
   function walkable(x,z){
     if(board(x,z)||harbourSteps(x,z))return true;
+    if(abs(x-pond.x)<20&&abs(z-pond.z)<16&&pondD(x,z)<1.03)return false;
     if(z>=205&&z<=214&&x>=-342&&x<=-48)return true;
     if(z>144)return z>coast(x)+.45&&z<=430&&x>-353&&x<300;
     const r=radius(x,z);
@@ -2894,10 +2899,14 @@ const Laoshan=(()=>{
         [3,185,10,5.2,['#c9d5d2','#8ea3a3','#e88122'],.23,.4,1]
       ];
       for(const s of schools)s[1]=worldZ(s[1]);
-      for(const [cx,cz,n,spread,palette,s0,s1,fz] of schools)for(let i=0;i<n;i++){
-        const a=fr()*6.283,r=1.1+fr()*spread;
-        fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
-          size:s0+fr()*(s1-s0),bob:fr()*6.283,color:palette[i%palette.length],fz});
+      const pondZ=worldZ(pond.z);
+      for(const [cx,cz,n,spread,palette,s0,s1,fz] of schools){
+        const line=hypot(cx-pond.x,cz-pondZ)<14?pondWater:undefined;
+        for(let i=0;i<n;i++){
+          const a=fr()*6.283,r=1.1+fr()*spread;
+          fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
+            size:s0+fr()*(s1-s0),bob:fr()*6.283,color:palette[i%palette.length],fz,line});
+        }
       }
       const school=Fishing.school(scene,fish,W),fishMesh=school.mesh;
       const fishTint=new T.Color();
@@ -2905,9 +2914,10 @@ const Laoshan=(()=>{
       const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
       const pads=[];
       for(const [cx,cz,rx,rz,count] of [[pond.x,pond.z,8.2,5.1,34],[88,200,7,5,12],[78,-392,6,4,10],[pond.x-3,pond.z+2,5.5,3.6,8]]){
+        const level=hypot(cx-pond.x,cz-pond.z)<20?pondWater:W;
         for(let i=0;i<count;i++){
           const a=fr()*6.283,k=.22+fr()*.68;
-          pads.push({x:cx+cos(a)*rx*k,z:worldZ(cz+sin(a)*rz*k),s:.24+fr()*.42,rot:fr()*6.283,
+          pads.push({x:cx+cos(a)*rx*k,y:level+.014,z:worldZ(cz+sin(a)*rz*k),s:.24+fr()*.42,rot:fr()*6.283,
             c:fr()<.14?'#e9c7ce':fr()<.3?'#7cab57':'#4c8748'});
         }
       }
@@ -2915,23 +2925,37 @@ const Laoshan=(()=>{
       padMesh.frustumCulled=false;
       const padDummy=new T.Object3D();
       pads.forEach((p,i)=>{
-        padDummy.position.set(p.x,W+.014,p.z);padDummy.rotation.set(0,p.rot,0);
+        padDummy.position.set(p.x,p.y,p.z);padDummy.rotation.set(0,p.rot,0);
         padDummy.scale.setScalar(p.s);padDummy.updateMatrix();padMesh.setMatrixAt(i,padDummy.matrix);
         padMesh.setColorAt(i,fishTint.set(p.c));
       });
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
+      // The elevated reservoir needs its own still-water disc; the main
+      // Chaohu plane is 19 m below this shelf.
+      const pondSurface=new T.Mesh(new T.CircleGeometry(1,48),
+        new T.MeshBasicMaterial({color:0x1d5e68,transparent:true,opacity:.93,side:T.DoubleSide}));
+      pondSurface.geometry.rotateX(-PI/2);pondSurface.name='姥山水库 · 水面';
+      pondSurface.position.set(pond.x,pondWater+.008,pondZ);
+      pondSurface.scale.set(9.95,1,6.45);scene.add(pondSurface);
       // 翠鸟停在塘中旧木桩上，俯冲到水面叼鱼；白鹭在浅水里低头啄鱼。
       const postMat=new T.MeshLambertMaterial({color:0x6f5a44});
-      const postX=pond.x-2,postZ=worldZ(pond.z+2),postTop=1.76;
+      const postX=pond.x-2,postZ=worldZ(pond.z+2),postTop=pondWater+1.76;
       const post=new T.Mesh(new T.CylinderGeometry(.075,.11,2.3,7),postMat);
       post.position.set(postX,postTop-1.15,postZ);post.castShadow=true;scene.add(post);
       const postCap=new T.Mesh(new T.SphereGeometry(.09,7,5),postMat);
       postCap.position.set(postX,postTop,postZ);postCap.scale.y=.5;scene.add(postCap);
-      const feeding={line:W,posts:[[postX,postTop+.045,postZ],...coordinates.get(low).filter(([x,,z])=>
-        schools.some(([cx,cz])=>hypot(x-cx,z-cz)<12))],
-        shoals:[[pond.x-4,W-.025,worldZ(pond.z+2)],[pond.x+4,W-.025,worldZ(pond.z-1)]],
+      const nearPond=(x,z)=>hypot(x-pond.x,z-pondZ)<12;
+      const shorePosts=coordinates.get(low).filter(([x,,z])=>
+        schools.some(([cx,cz])=>hypot(x-cx,z-cz)<12));
+      const pondPosts=shorePosts.filter(([x,,z])=>nearPond(x,z));
+      const feeding={line:W,posts:shorePosts.filter(([x,,z])=>!nearPond(x,z)),shoals:[],
         wet:(x,z)=>Laoshan.floor(x,z)<-.05};
-      return {update:school.update,feeding,fish,fishMesh,pads,padMesh,schools};
+      // The reservoir is ~19 m above the lake, so its fishing ground must
+      // have its own waterline. Fishing.grounds() already supports basins.
+      const pondFeeding={line:pondWater,posts:[[postX,postTop+.045,postZ],...pondPosts],
+        shoals:[[pond.x-4,pondWater-.025,worldZ(pond.z+2)],[pond.x+4,pondWater-.025,worldZ(pond.z-1)]],
+        wet:(x,z)=>Laoshan.pondD(x,z)<1.02&&Laoshan.floor(x,z)<pondWater+.05};
+      return {update:school.update,feeding,basins:[{feeding:pondFeeding,fish}],fish,fishMesh,pads,padMesh,schools};
     })();
     for(let j=0;j<86;j++){
       const x=hotel.x+(random()-.5)*165,z=hotel.z+random()*52+12;
@@ -4267,5 +4291,5 @@ const Laoshan=(()=>{
     path:surface(path,Infinity,()=>0),radius:(x,z)=>radius(x,z+gap),
     islandPoint:(a,d)=>{const [x,z]=islandPoint(a,d);return [x,z-gap]},
     spots:(...args)=>coordinates.get(spots(...args)),perches:()=>coordinates.get(all),
-    pond:{...pond,z:worldZ(pond.z)},pondD:(x,z)=>pondD(x,z+gap)};
+    pond:{...pond,z:worldZ(pond.z),water:pondWater},pondD:(x,z)=>pondD(x,z+gap)};
 })();

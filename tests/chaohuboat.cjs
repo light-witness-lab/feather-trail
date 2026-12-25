@@ -73,7 +73,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       for(const [x,z] of [[Laoshan.towerX,-394],[607,-394],[0,91],[0,196],[128,0],[-128,0],[0,-108],[0,261],[-121,176],[121,176]]){
         const px=Math.floor((x+630)*chart.width/1500),pz=Math.floor((z+970)*chart.height/1500);
         const h=chart.data[(px+pz*chart.width)*4+2]*108/255-4;
-        if(Math.abs(h-Math.max(-4,Laoshan.bed(x,Laoshan.worldZ(z))))>1.1)throw Error('Bad bathymetry at '+x+','+z);
+        let want=Math.max(-4,Laoshan.bed(x,Laoshan.worldZ(z)));
+        // Open-lake cells are now encoded as real negative depths (the
+        // 1:1 DEM only says 0 m); the old test expected 0 here.
+        if(z<144&&want===0){
+          const out=Laoshan.radius(x,Laoshan.worldZ(z));
+          if(out>=1)want=-1.15-2.85*Math.min(1,(out-1)*438/46);
+        }
+        if(Math.abs(h-want)>1.1)throw Error('Bad bathymetry at '+x+','+z+' got '+h+' want '+want);
       }
       kit.boat.position.set(3.4,0,196);
       for(const [x,h,z,yaw,pitch,speed,t,bx=3.4,bz=196] of [

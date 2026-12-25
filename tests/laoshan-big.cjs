@@ -144,8 +144,8 @@ for(const [name,at] of rings){
 // 姥山水库 basin: the 1:1 pond west of the village is shallow water in the middle.
 assert.equal(Laoshan.pond.x,-161);
 assert.equal(Laoshan.pond.z,Z(-234));
-assert.ok(Laoshan.bed(-161,Z(-234))<-.5&&!Laoshan.walkable(-161,Z(-234)),'姥山水库 centre must be water');
-assert.ok(Laoshan.bed(-161,Z(-234))>-1.6,'姥山水库 should be a shallow pond');
+assert.ok(Laoshan.bed(-161,Z(-234))<Laoshan.pond.water&&!Laoshan.walkable(-161,Z(-234)),'姥山水库 centre must be water');
+assert.ok(Laoshan.bed(-161,Z(-234))>Laoshan.pond.water-1.6,'姥山水库 should be a shallow pond');
 for(const [x,z] of [[-161,-222.5],[-177,-234],[-145,-234],[-161,-245.5]])assert.ok(Laoshan.walkable(x,Z(z)),'姥山水库 ring point blocked');
 // The 1:1 path network still joins the old trails: 中庙后山脊 → 望姥亭, 老街 → 昭忠祠.
 for(const [x,z] of [[-367.6,-406.6],[-367.6,-408.2],[-367.6,-410.6]])assert.ok(Laoshan.walkable(x,Z(z))&&Laoshan.path(x,Z(z))<1.3,'圣妃庙 spur broken');
@@ -337,9 +337,10 @@ require('./feeding-habitat.cjs').verify(life);
 assert.ok(life.schools.length>=5,'new bays have no fish schools');
 assert.ok(life.schools.some(([cx,cz])=>Math.hypot(cx+161,cz-Z(-234))<1),'no fish school in 姥山水库');
 assert.ok(life.fish.some(f=>Math.hypot(f.cx+161,f.cz-Z(-234))<1),'no fish in 姥山水库');
-for(const [cx,cz] of life.schools)assert.ok(Laoshan.bed(cx,cz)<0,'fish school on dry land at '+cx+','+cz);
+for(const [cx,cz] of life.schools)assert.ok(Laoshan.bed(cx,cz)<(Math.hypot(cx+161,cz-Z(-234))<14?Laoshan.pond.water:0),'fish school on dry land at '+cx+','+cz);
 assert.equal(life.feeding.line,0);
-assert.ok(life.feeding.posts[0][1]>1.2);
+assert.ok(life.feeding.posts.length&&life.feeding.posts.every(p=>p[1]>life.feeding.line));
+assert.equal(life.basins?.[0]?.feeding?.line,Laoshan.pond.water,'姥山水库 fishing basin level');
 let fishMesh=null,padMesh=null;
 scene.traverse(o=>{
   if(!o.isInstancedMesh)return;

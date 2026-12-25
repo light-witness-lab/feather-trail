@@ -18,24 +18,26 @@ function impact(a){
 function verify(life){
   assert.ok(!life.fishers,'map must not spawn its own fishing models');
   Wildlife.reset(4,false,1,[],life);
-  const {line,posts,shoals,wet}=life.feeding;
-  for(const [id,points] of [[0,posts],[6,shoals]]){
-    assert.ok(points.length,'no feeding ground for '+id);
-    let caught=0;
-    for(const at of points){
-      const [x,y,z]=at;
-      if(id===0)assert.ok(y>line,'submerged stake '+at);
-      else assert.ok(wet(x,z)&&Math.abs(y-line)<.06,'dry shoal '+at);
-      for(let phase=0;phase<10;phase++){
-        const a=actor(id,at,phase),time=impact(a);
-        if(!time)continue;
-        const p=Wildlife.sample(id,time+.25,a);
-        assert.ok(wet(p.spray.x,p.spray.z)&&p.spray.y===line,'strike outside water');
-        assert.equal(p.mode,id===0?'flight':'rest');
-        if(p.fish){caught++;break}
+  for(const pool of [life,...(life.basins||[])]){
+    const {line,posts,shoals,wet}=pool.feeding;
+    for(const [id,points] of [[0,posts],[6,shoals]]){
+      if(!points.length)continue;
+      let caught=0;
+      for(const at of points){
+        const [x,y,z]=at;
+        if(id===0)assert.ok(y>line,'submerged stake '+at);
+        else assert.ok(wet(x,z)&&Math.abs(y-line)<.06,'dry shoal '+at);
+        for(let phase=0;phase<10;phase++){
+          const a=actor(id,at,phase),time=impact(a);
+          if(!time)continue;
+          const p=Wildlife.sample(id,time+.25,a);
+          assert.ok(wet(p.spray.x,p.spray.z)&&p.spray.y===line,'strike outside water');
+          assert.equal(p.mode,id===0?'flight':'rest');
+          if(p.fish){caught++;break}
+        }
       }
+      assert.ok(caught,'no reachable prey for '+id+' at line '+line);
     }
-    assert.ok(caught,'no reachable prey for '+id);
   }
 }
 module.exports={verify,actor,impact,Wildlife,Fishing};

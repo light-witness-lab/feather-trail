@@ -574,8 +574,13 @@ const ChaohuBoat=(()=>{
       // so zero would make the entire chart rectangle look like a shallow
       // green flat and mirror fake land. Write real negative depths beyond
       // the OSM shore, fading from a shallow rim to the open lake.
-      const outside=Laoshan.radius(x,wz);
-      if(outside>=1)depth=-1.15-2.85*min(1,(outside-1)*438/46);
+      // Only the island part of the chart uses the island shoreline.
+      // z>=144 is the mainland shore, whose own bed values are already
+      // signed (deep water = -5) and must stay untouched.
+      if(z<144&&depth===0){
+        const outside=Laoshan.radius(x,wz);
+        if(outside>=1)depth=-1.15-2.85*min(1,(outside-1)*438/46);
+      }
       if(depth<0&&x< -134&&x> -406&&z> -240&&z<64){
         const shelter=min(1,max(0,(.86*x+201-z)/29),(x+406)/45,(-134-x)/36);
         depth+=shelter*max(0,-.72+.31*cos(.054*x+.037*z)+.18*sin(.12*z)-depth);
