@@ -353,6 +353,13 @@ const Dashu5Gates=(()=>{
         // open centre lane. Nothing is added inside |u|<2.35.
         for(let u=lane+.42;u<outer+.75;u+=1.02)addObstacle(s,side*u,10.55,.7);
         for(let d=.3;d<wallD1;d+=1.42)addObstacle(s,side*(lane+.48),d,.58);
+        // Continue the stone bank as a roadside boundary wall so the lane is
+        // the only gap in this frontage (no other mapped trail crosses it).
+        const wing=60;
+        for(let u=outer+.7;u<wing;u+=1.0)addObstacle(s,side*u,10.55,.7);
+        const wg=prop(s,g,side*(outer+wing)/2,10.3,.078);
+        mesh(new T.BoxGeometry(wing-outer,wallH,.55),stone,'南门沿路石挡墙',false,wg).position.y=wallH/2;
+        mesh(new T.BoxGeometry(wing-outer+.1,.18,.72),stoneCap,'南门沿路石挡墙压顶',false,wg).position.y=wallH+.09;
       }
       // Brown timber booth sitting on the right-hand retaining wall.
       const booth=prop(s,g,5.05,4.45,.078);
