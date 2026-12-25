@@ -1264,21 +1264,32 @@ const Dashu5Scene=(()=>{
       // 低多边形猛兽：有辨识度即可，不逐只做细。它们都在桥下的草地。
       function zooBeast(kind,x,z,yaw){
         const bg=new T.Group();bg.position.set(x,ground(x,z),z);bg.rotation.y=yaw;scene.add(bg);
-        const colors={tiger:0xce8030,lion:0xc7a05d,leopard:0xd9b56c,sheep:0xe7dfcf};
-        const coat=lambert({color:colors[kind]||0xce8030}),dark=lambert({color:kind==='tiger'?0x2e241b:0x4a4036});
+        const colors={tiger:0xce8030,lion:0xc7a05d,leopard:0xd9b56c,sheep:0xe7dfcf,bear:0x3d352c,wolf:0x7d8388,whitetiger:0xf0ede4};
+        const coat=lambert({color:colors[kind]||0xce8030}),dark=lambert({color:kind==='tiger'?0x2e241b:kind==='whitetiger'?0x66635e:kind==='bear'?0x1c1a17:kind==='wolf'?0x555b5e:0x4a4036});
         const body=new T.Mesh(new T.SphereGeometry(1,12,8),coat);body.name='动物园 · '+kind;body.scale.set(1.12,.5,.46);body.position.y=.86;bg.add(body);
+        if(kind==='bear')body.scale.set(1.25,.62,.58);
+        if(kind==='wolf')body.scale.set(.95,.44,.4);
         const head=new T.Mesh(new T.SphereGeometry(.31,10,7),coat);head.scale.set(1.04,.92,.95);head.position.set(.98,1.08,0);bg.add(head);
         if(kind==='lion'){const mane=new T.Mesh(new T.SphereGeometry(.43,10,7),dark);mane.scale.set(.9,1.05,.95);mane.position.set(.86,1.08,0);bg.add(mane);head.position.x=1.03}
         for(const zz of [-.19,.19]){const ear=new T.Mesh(new T.SphereGeometry(.09,6,5),coat);ear.position.set(.96,1.33,zz);bg.add(ear)}
         for(const xx of [-.62,.62])for(const zz of [-.36,.36]){const leg=mesh(new T.BoxGeometry(.17,.58,.18),coat,'动物园 · 猛兽腿',false,bg);leg.position.set(xx,.3,zz)}
         const tail=mesh(new T.BoxGeometry(.66,.09,.1),dark,'动物园 · 尾巴',false,bg);tail.position.set(-1.22,.94,.13);tail.rotation.z=.42;
-        if(kind==='tiger')for(let k=-3;k<=3;k++){const sp=mesh(new T.BoxGeometry(.06,.42,.86),dark,'动物园 · 虎纹',false,bg);sp.position.set(k*.27,1.05,0)}
+        if(kind==='tiger'||kind==='whitetiger')for(let k=-3;k<=3;k++){const sp=mesh(new T.BoxGeometry(.06,.42,.86),dark,'动物园 · 虎纹',false,bg);sp.position.set(k*.27,1.05,0)}
         if(kind==='leopard')for(let k=0;k<7;k++){const sp=new T.Mesh(new T.SphereGeometry(.075,5,4),dark);sp.name='动物园 · 豹斑';sp.position.set(-.72+k*.25,1.02,(k%2?.32:-.32));bg.add(sp)}
         if(kind==='sheep'){head.scale.set(.78,.75,.8);head.position.y=1.0;body.scale.set(1.0,.48,.42)}
         return bg;
       }
       zooBeast('tiger',-741,145,.8);zooBeast('tiger',-796,86,-1.5);
       zooBeast('lion',-792,32,2.4);zooBeast('leopard',-839,12,-.4);zooBeast('sheep',-802,-20,.7);
+      zooBeast('bear',-820,55,-.7);zooBeast('bear',-806,73,1.8);zooBeast('wolf',-771,107,2.8);zooBeast('wolf',-812,-12,1.2);zooBeast('whitetiger',-759,116,-.8);
+      // The bear pool makes the bridge-understory scene legible from above.
+      {
+        const poolX=-816,poolZ=62,poolY=ground(poolX,poolZ);
+        const poolMat=new T.MeshLambertMaterial({color:0x3d7473,transparent:true,opacity:.86,side:T.DoubleSide});
+        const pool=mesh(new T.CircleGeometry(1,24),poolMat,'动物园 · 黑熊水池',false);pool.rotation.x=-PI/2;pool.scale.set(4.1,2.6,1);pool.position.set(poolX,poolY+.045,poolZ);
+        const poolRim=mesh(new T.TorusGeometry(1,.11,5,28),lambert({color:0x8e8b7e}),'动物园 · 黑熊水池沿',false);poolRim.rotation.x=PI/2;poolRim.scale.set(4.1,2.6,1);poolRim.position.set(poolX,poolY+.05,poolZ);
+        for(let k=0;k<10;k++){const a=k*.628,rx=poolX+cos(a)*4.0,rz=poolZ+sin(a)*2.55;const rk=mesh(new T.IcosahedronGeometry(.45+(k%3)*.18,0),lambert({color:k%2?0x8f8b7c:0x9f9987}),'动物园 · 黑熊水池石',false);rk.position.set(rx,ground(rx,rz)+.25,rz);rk.scale.set(1,.7,1);}
+      }
 
       // 两面的看板：总导览 + 桥头说明。写字朝游客来路，背面翻 180° 不镜像。
       function zooSign(px,pz,facex,facez,title,lines,w,h){
@@ -1464,6 +1475,11 @@ const Dashu5Scene=(()=>{
       // 木柱收在牌面两侧略后方，不压在文字上。
       for(const dx of [-2.16,2.16]){const p=mesh(new T.BoxGeometry(.16,2.4,.16),woodA,'百鸟园 · 导览牌柱',false);p.position.set(cx-2.0+dx,ground(cx-2.0,cz+28)+1.2,cz+27.95)}
     }
+    // 5.0 scenic polish: summit square, bridge lookouts/interpretation, zoo
+    // peacock garden + info boards, and light trailside flowers. Kept off the
+    // mapped trails; no height/grid or route changes.
+    Dashu5Polish.build({T,scene,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush});
+    yield 83;
     // 全山定位：其余 21 个还没有站牌的站，各立一块小木牌（站名 + 海拔）。
     // 西扩、山门、开福寺、动物园已有设计过的牌，不重复；6 个登山路标站沿用原路标。
     {
