@@ -497,6 +497,7 @@ const FieldMap=(()=>{
     sheet.id='walkMap';sheet.hidden=true;sheet.setAttribute('aria-label','实时地图');
     sheet.innerHTML='<div class="mapSurface">'+
       '<canvas id="walkChart" width="720" height="720" aria-label="点选目的地，长按放大微调，放大地图后拖动浏览"></canvas>'+
+      '<small id="mapCredit" hidden>© OpenStreetMap contributors · ODbL</small>'+
       '<canvas id="mapLoupe" width="256" height="256" hidden aria-hidden="true"></canvas></div>'+
       '<div class="mapRail"><div class="mapTools">'+
       '<button id="mapSize" title="展开大地图" aria-label="展开大地图" aria-pressed="false">'+icon('open')+'</button>'+
@@ -753,6 +754,7 @@ const FieldMap=(()=>{
       hint.querySelector('strong').textContent=cam.aboard?'游船航线':'点地图选目的地';
       hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'双指缩放 · 长按精调';
       hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
+      $('mapCredit').hidden=cam.place!==7&&cam.place!==6;
       $('mapStops').textContent=cam.aboard?'航线':'选站';
       centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);

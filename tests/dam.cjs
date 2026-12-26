@@ -31,7 +31,7 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
   // Follow the curved road through the trees, then turn right onto the dam.
   const trip=await p.evaluate(()=>{
    const advance=done=>{
-    for(let i=0;i<15000&&!done();i++){
+    for(let i=0;i<19500&&!done();i++){
      if(cam.z>=Heng.archZ&&cam.z<20){
       cam.yaw=Math.atan2(Heng.spine(cam.z+.25)-cam.x,-.25);
      }
@@ -54,7 +54,7 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
    return cam.x>=5.7&&cam.x<=6.35;
   });
   assert.ok(trip,'walk to the white gate, climb the upstream pavilion and stop at the spillway guard');
-  for(const id of [0,18,6,17,1]){
+  for(const id of [0,18,6,17,4,17,1]){
    await tap('#minimap');await tap('#mapStops');
    if(id===0){assert.equal(await p.locator('#openSill').count(),1);await snap('dam-stations')}
    await tap('[data-stop="'+id+'"]');

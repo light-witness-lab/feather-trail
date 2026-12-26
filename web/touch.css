@@ -319,6 +319,7 @@
 }
 #walkMap.large{--chart:min(calc(var(--height) - 10px),var(--free),820px)}
 .mapSurface{position:relative}
+#mapCredit{position:absolute;right:5px;bottom:4px;font:10px/1.4 sans-serif;color:#eef6ed;background:#10241ec9;padding:0 4px;border-radius:3px;pointer-events:none}
 #walkChart{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;-webkit-touch-callout:none}
 #mapLoupe{
   position:absolute;width:clamp(92px,calc(var(--chart)*.34),148px);aspect-ratio:1;pointer-events:none;

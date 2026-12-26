@@ -1,4 +1,4 @@
-// node tests/isolated.cjs tests/field-insects.cjs [--desktop|--touch]
+// node tests/isolated.cjs tests/field-insects.cjs [--desktop|--touch] [--heng]
 // TEST_URL overrides the built offline game. Each run uses an empty guest profile.
 'use strict';
 const assert=require('node:assert/strict');
@@ -8,7 +8,9 @@ const {chromium}=require('playwright');
 
 const url=new URL(process.env.TEST_URL||pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
 assert.ok(['file:','https:','http:'].includes(url.protocol));
-url.search='?season=summer&spot=ring'; // Select the map in the picker, then start beside the butterfly.
+// The first mountain patch is at the north gate, not the old ring-road viewpoint.
+const place=process.argv.includes('--heng')?7:4;
+url.search='?season=summer';
 
 async function walkBack(p,touch){
   const start=await p.evaluate(()=>cam.z);
@@ -27,7 +29,7 @@ async function walkBack(p,touch){
     release=()=>p.keyboard.up('s');
   }
   try{
-    await p.waitForFunction(z=>cam.z>z+4,start);
+    await p.waitForFunction(z=>Math.abs(cam.z-z)>4,start);
   }finally{await release()}
   await p.waitForFunction(()=>!rig.vx&&!rig.vy);
   await p.locator('#insectHint').waitFor({state:'hidden'});
@@ -61,11 +63,17 @@ async function exercise(browser,touch){
   };
   try{
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
-    await tap('[data-scene="4"]');
+    await tap('[data-scene="'+place+'"]');
     await tap('#enterSite:enabled');await tap('#startGame');
     await field();
     await p.waitForFunction(()=>clock>1.8);
     assert.equal(await p.locator('#insectHint,#insectMark').count(),0);
+    // Face the mountain flower away from the minimap before recording
+    // the starting pose. At Heng keep the unmodified spawn orientation.
+    if(place===4)await p.evaluate(()=>{
+      const {x,z}=FieldInsects.current.point;
+      cam.yaw=Math.atan2(x-cam.x,cam.z-z);World.project();
+    });
     const ref=await p.evaluateHandle(()=>{
       const scene=World.field.scene,canvas=document.getElementById('scene');
       const insects=()=>{
@@ -83,7 +91,7 @@ async function exercise(browser,touch){
           scene:r.scene===World.field.scene,count:visible.length,subject:visible.includes(r.subject),
           birds:group.some(b=>Number.isInteger(b.id)&&birds[b.id]),samePose:r.pose().every((v,i)=>Math.abs(v-r.origin[i])<1e-6)};
       });
-      assert.equal(state.place,4,label+' left Shushan');
+      assert.equal(state.place,place,label+' changed map');
       assert.ok(state.canvas&&state.scene,label+' replaced the canvas or scene');
       assert.equal(state.count,1,label+' visible insect count');
       assert.ok(state.subject,label+' replaced the insect');
@@ -134,14 +142,14 @@ async function exercise(browser,touch){
     await p.waitForFunction(()=>!KitSwap.busy&&FieldInsects.searching&&!Macro.active);
     assert.doesNotMatch(await p.textContent('#toast'),/前方|身后|左侧|右侧|[0-9] m/);
     await capture('search');
-    assert.ok(await ref.evaluate(r=>ready&&!Macro.active&&!KitSwap.busy&&cam.place===4&&
-      World.field.scene===r.scene&&document.getElementById('scene')===r.canvas),'distant macro opened a separate scene');
+    assert.ok(await ref.evaluate((r,id)=>ready&&!Macro.active&&!KitSwap.busy&&cam.place===id&&
+      World.field.scene===r.scene&&document.getElementById('scene')===r.canvas,place),'distant macro opened a separate scene');
     assert.deepEqual(await p.evaluate(()=>[cam.x,cam.z,cam.yaw,cam.pitch]),far);
     await tap('#macroOpen');await tap('[data-loadout=tele]');
     await field();
     assert.ok(await p.evaluate(()=>!FieldInsects.searching),'cannot stow macro');
     assert.deepEqual(errors,[]);
-    console.log('PASS',url.protocol,touch?'touch':'desktop','shared field, one insect, moving clock, local photo, return and manual search');
+    console.log('PASS',place,url.protocol,touch?'touch':'desktop','shared field, one insect, moving clock, local photo, return and manual search');
   }finally{await context.close()}
 }
 

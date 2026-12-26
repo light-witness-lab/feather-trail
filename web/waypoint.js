@@ -175,7 +175,7 @@ const Waypoint=(()=>{
     const island=cam.place===6&&start.z<Laoshan.islandZ+600;
     for(const step of island&&distance(start)>100?[3,1.4,.65]:[1.4,.65]){
       margin=LiveRoom.self||step<1 ? .29 : .4;
-      if(Math.hypot(start.x-target.x,start.z-target.z)<45&&open(start,target))return [target];
+      if((heng||distance(start)<45)&&open(start,target))return [target];
       const queue=ParkRoute.heap(),best=new Map([[0,0]]),closed=new Set();
       queue.push(start);
       let until=performance.now()+3,stale=0;
