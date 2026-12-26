@@ -10,7 +10,7 @@ const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const sources=['fishing','lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const Heng=vm.runInNewContext(sources.replace('return {plan,chart,',
-  'return {paths:[EAST_CANAL,EAST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',{THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}});
+  'return {hamlets,cottage,fields,paths:[EAST_CANAL,EAST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',{THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}});
 const scene=new T.Scene(),land=Heng.create(scene,images);scene.updateMatrixWorld(true);
 // The 2.0 shoreline formula (before the river was widened) for before/after checks.
 const oldBank=z=>z<7?19.7+Math.sin(z*.16)*1.2+Math.cos(z*.27)*.62:z<=22?21:21+Math.min(10,(z-22)*.42)+2*Math.sin((z-22)*.19);
@@ -102,6 +102,37 @@ for(const s of [-1,1]){
 const soil=scene.children.find(m=>m.geometry?.type==='PlaneGeometry'&&m.geometry.attributes.color);
 const timber=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='BoxGeometry');
 const down=new T.Vector3(0,-1,0);
+// Sample the actual coarse triangles. A high vertex outside the boundary
+// used to lift the entire western plain through the village roofs.
+{
+  const trees=land.obstacles.filter(o=>o.crown);
+  assert.ok(trees.filter(o=>o.x< -500).length>500&&trees.filter(o=>o.x>281).length>650);
+  assert.ok(Heng.hamlets.length>=10&&Heng.fields.length>=175);
+  for(const [x,z] of Heng.hamlets){
+    assert.ok(Heng.walkable(x,z)&&!land.obstacles.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+.5));
+    for(const s of [-1,1])for(const t of [-1,1]){
+      const [u,v]=Heng.cottage(x,z,s,t),y=Heng.floor(u,v);
+      const ray=new T.Raycaster(new T.Vector3(u,80,v),down);
+      assert.ok(Math.abs(ray.intersectObject(soil)[0].point.y-y)<.4,'ground under house '+[u,v]);
+      assert.ok(ray.intersectObjects(timber)[0]?.point.y>y+3,'roof at '+[u,v]);
+      assert.ok(land.obstacles.some(o=>Math.hypot(o.x-u,o.z-v)<3&&o.r>1),'house collision '+[u,v]);
+    }
+  }
+  // Even when crouched, the eye should stay above the eastern slope.
+  for(let z=-585;z<260;z+=28)for(let x=280;x<=400;x+=13){
+    if(!Heng.walkable(x,z))continue;
+    const ray=new T.Raycaster(new T.Vector3(x,80,z),down);
+    assert.ok(ray.intersectObject(soil)[0].point.y<Heng.floor(x,z)+.9,'raised terrain '+[x,z]);
+  }
+  for(const line of [Heng.survey.east,Heng.survey.levee])for(let i=1;i<line.length;i++){
+    const [x,z]=line[i-1],[u,v]=line[i];
+    for(let j=0;j<12;j++){
+      const a=x+(u-x)*j/12,b=z+(v-z)*j/12;
+      const ray=new T.Raycaster(new T.Vector3(a,80,b),down);
+      assert.ok(ray.intersectObject(soil)[0].point.y<=Heng.floor(a,b)+.04,'soil over road '+[a,b]);
+    }
+  }
+}
 for(const [x,z] of [[0,-112],[0,-164],[-52,-101.2],[-52,-86.5],[-52,-100]]){
   const ray=new T.Raycaster(new T.Vector3(x,15,z),down,0,15.27);
   assert.equal(ray.intersectObjects(timber).length,0,'bridge or plaza above water '+[x,z]);
