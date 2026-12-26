@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['手机举镜更快，取景器放大更平滑。','自动拍鸟每次合焦最多拍 3 张。手动按住快门可持续连拍，松手即停。','拍鸟连拍提速至每秒 12–20 张。取景器显示剩余缓存和待写入张数，写卡灯熄灭后再关闭页面。'];
+  const notes=['手机举镜更快。自动拍鸟每次合焦最多拍 3 张，手动按住快门可持续连拍。','取景器显示剩余缓存和待写入张数。写卡灯熄灭后再关闭页面。','横排头重建淠河桥和跨渠桥，沿北侧堤路可骑到西岸。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

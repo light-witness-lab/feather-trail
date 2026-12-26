@@ -1,5 +1,5 @@
-// 横排头: the 淠河 opens out towards a 500 m weir and runs from the S330 bridge
-// (z=-600) through a wide mouth into 丰源湖; the 淠河总干渠 leaves a five-bay
+// 横排头: the 淠河 opens out towards a 500 m weir and runs from the river bridge
+// (z≈-990) through a wide mouth into 丰源湖; the 淠河总干渠 leaves a five-bay
 // 进水闸 on the east bank and is crossed by 思源桥 / 清渠桥 / 湖东桥; 九公寨 is a
 // walkable hill with a trail and 翠微亭. The lower canal parallels the
 // weir tailwater. Real terrain, collision and scene geometry without WebGL.
@@ -15,33 +15,44 @@ const scene=new T.Scene(),land=Heng.create(scene,images);scene.updateMatrixWorld
 // The 2.0 shoreline formula (before the river was widened) for before/after checks.
 const oldBank=z=>z<7?19.7+Math.sin(z*.16)*1.2+Math.cos(z*.27)*.62:z<=22?21:21+Math.min(10,(z-22)*.42)+2*Math.sin((z-22)*.19);
 
-// 1. Area: 2 m grid sample over the enlarged bounds (745 m × 940 m).
+// 1. Area: 2 m grid sample over the enlarged bounds (1,075 m × 1,336 m).
 const oldArea=59940;
 let area=0;
 for(let x=Heng.bounds.x0+2;x<Heng.bounds.x1;x+=2)for(let z=Heng.bounds.z0+2;z<Heng.bounds.z1;z+=2)if(Heng.walkable(x,z))area+=4;
 const ratio=area/oldArea;
 // The widened canal and spillway replace former dry land.
-assert.ok(area>=248000&&area<=253000,'walkable area '+area+' (was '+oldArea+')');
+assert.ok(area>=730000&&area<=740000,'walkable area '+area+' (was '+oldArea+')');
 for(const z of [-86,-75,-60]){
   const c=Heng.outlet(z);
   for(const sign of [-1,1]){
     assert.ok(Heng.waterDist(c+sign*13.95,z)<0&&Heng.waterDist(c+sign*14.05,z)>0,'28 m open water at '+z);
   }
 }
-assert.deepEqual([Heng.bounds.x0,Heng.bounds.x1,Heng.bounds.z0,Heng.bounds.z1],[-551,194,-664,276]);
+assert.deepEqual([Heng.bounds.x0,Heng.bounds.x1,Heng.bounds.z0,Heng.bounds.z1],[-675,400,-1060,276]);
 assert.ok(Heng.walkable(124,0)&&Heng.walkable(-521,0)&&Heng.walkable(-481,-190)&&Heng.walkable(174,-170)&&Heng.walkable(-100,140)&&Heng.walkable(120,140),'outer land is walkable');
 assert.ok(!Heng.walkable(0,-170)&&!Heng.walkable(0,-100)&&!Heng.walkable(0,60),'river centre stays water');
 
-// Through-flow from the headpond to the downstream braid and under S330.
-for(let z=-662;z<=274;z+=2){
+// Through-flow from the headpond to the downstream braid and under the river bridge.
+for(let z=-1058;z<=274;z+=2){
   for(const x of [-327,-191]){
     if(z>=-5&&z<25)continue;
-    assert.ok(Heng.reachD(x,z)<0&&Heng.floor(x,z)<Heng.waterAt(x,z)||Math.abs(z-Heng.crossZ)<3.25,'dry break at '+[x,z]);
-    if(Math.abs(z-Heng.crossZ)>3.25)assert.ok(!Heng.walkable(x,z));
+    assert.ok(Heng.reachD(x,z)<0&&Heng.floor(x,z)<Heng.waterAt(x,z)||Heng.crossing(x,z),'dry break at '+[x,z]);
+    if(!Heng.crossing(x,z))assert.ok(!Heng.walkable(x,z));
   }
 }
 assert.ok(Heng.half(Heng.crossZ)>30&&Heng.half(-80)<18);
-for(let x=-505;x<=139;x+=.5)assert.ok(Heng.walkable(x,Heng.crossZ),'broken S330 crossing '+x);
+function checkBridges(clear){
+  for(const [line,expected] of [[Heng.survey.canalBridge,122],[Heng.survey.riverBridge,583]]){
+    const [a,b]=line[0],[u,v]=line.at(-1),len=Math.hypot(u-a,v-b);
+    assert.ok(Math.abs(len-expected)<1);
+    for(let t=0;t<=len;t+=.25){
+      const x=a+(u-a)*t/len,z=b+(v-b)*t/len;
+      assert.ok(clear(x,z)&&Math.abs(Heng.floor(x,z)-Heng.crest)<.01,'broken bridge '+[x,z]);
+    }
+  }
+  assert.ok(!clear(-220,Heng.crossZ),'no phantom shortcut over the floodplain');
+}
+checkBridges(Heng.walkable);
 
 // 2. The main 淠河: noticeably wider and longer.
 const width=z=>Heng.westBank(z)+Heng.bank(z);
@@ -311,22 +322,31 @@ for(const [x,z] of [[30.6,104.2],[39,104.5],[45,104],[60,104],[70,104],[72.6,105
   const turns=Heng.approachRoute(start,dam);
   assert.ok(turns.length>5&&turns.every(p=>p.x===Heng.spine(p.z)&&clear(p.x,p.z)));
   assert.deepEqual(Heng.approachRoute(dam,start),turns.slice().reverse());
-  assert.equal(Heng.approachRoute(start,Heng.plan.stations[4]).length,0,'do not detour away from S330');
+  const west=Heng.approachRoute(start,Heng.plan.stations[4]);
+  assert.ok(west.some(p=>p.x===-625)&&west.every(p=>clear(p.x,p.z)),'follow the levee to the river bridge');
   assert.ok(Math.abs(Heng.crest-Heng.waterAt(0,0)-7.75)<1e-6);
   for(let z=start.z;z<=20;z+=.1){
     const x=z<Heng.archZ?start.x-Math.tan(start.yaw)*(z-start.z):Heng.spine(z);
     assert.ok(clear(x,z),'walk from the bridgehead to the dam '+[x,z]);
     assert.ok(Math.abs(Heng.floor(x,z)-Heng.crest)<.035,'continuous high roadway '+[x,z]);
   }
-  for(let x=Heng.spine(Heng.crossZ);x<=Heng.outlet(Heng.crossZ)+Heng.half(Heng.crossZ)+5.5;x+=.1)
-    assert.ok(clear(x,Heng.crossZ)&&Heng.floor(x,Heng.crossZ)===Heng.crest,'cross the entrance bridge '+x);
+  checkBridges(clear);
+  for(const road of [Heng.survey.levee,Heng.survey.east]){
+    for(let i=1;i<road.length;i++){
+      const [x,z]=road[i-1],[u,v]=road[i],n=Math.ceil(Math.hypot(u-x,v-z)*3);
+      for(let j=0;j<n;j++){
+        const a=x+(u-x)*j/n,b=z+(v-z)*j/n;
+        assert.ok(clear(a,b)&&Heng.rideLane(a,b),'blocked OSM road '+[a,b]);
+      }
+    }
+  }
   for(let z=Heng.crossZ-12;z<=16;z+=.25){
     for(const side of [-1,1]){
       const x=Heng.outlet(z)+side*(Heng.half(z)+5.5);
       assert.ok(clear(x,z)&&Math.abs(Heng.floor(x,z)-Heng.crest)<.02,'level approach '+[x,z]);
     }
-    if(Math.abs(z-Heng.crossZ)<=3.5)continue;
     const c=Heng.outlet(z);
+    if(Heng.crossing(c,z))continue;
     assert.ok(!Heng.walkable(c,z)&&Heng.floor(c,z)<Heng.waterAt(c,z)&&Heng.waterDist(c,z)<-3);
     for(const s of [-1,1]){
       const x=Heng.edgePath(s,z);
@@ -585,7 +605,7 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
 {
   let arcs=0,ellipses=0,strokeCalls=0,shore=0;
   const g={beginPath(){},moveTo(){},lineTo(){shore++},fill(){},stroke(){strokeCalls++},ellipse(){ellipses++},fillRect(){},strokeRect(){},setLineDash(){},arc(){arcs++}};
-  Heng.chart({g,line(){},route(){},samples:(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i)),px:x=>(x+178.5)*720/940+360,pz:z=>(z+664)*720/940});
+  Heng.chart({g,line(){},route(){},samples:(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i)),px:x=>(x+137.5)*720/1336+360,pz:z=>(z+1060)*720/1336});
   assert.equal(arcs,Heng.plan.stations.length,'chart station dots');
   assert.equal(ellipses,3,'only the three hill contours are ellipses');assert.ok(shore>=96);
 }
@@ -627,7 +647,7 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
     assert.ok(Math.hypot(last.x-stops[b].x,last.z-stops[b].z)<.02,stops[b].name);
   }
   stops.forEach((_,i)=>{if(i!==17)ride(stops[17],i)});
-  for(const [a,b] of [[18,6],[6,17],[12,1],[1,17],[4,11]])ride(stops[a],b);
+  for(const [a,b] of [[4,17],[1,4],[18,6],[6,17],[12,1],[1,17],[4,11]])ride(stops[a],b);
   const verge=Array.from({length:200},(_,i)=>({x:Heng.spine(-340-i)-6.5,z:-340-i}))
     .find(({x,z})=>!Heng.rideLane(x,z)&&World.clear(x,z));
   assert.ok(verge);

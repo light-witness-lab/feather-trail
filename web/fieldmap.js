@@ -761,7 +761,8 @@ const FieldMap=(()=>{
       hint.querySelector('strong').textContent=cam.aboard?'游船航线':'点地图选目的地';
       hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'双指缩放 · 长按精调';
       hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
-      sheet.querySelector('.mapScale').textContent=cam.place===6?'岛区 · © OpenStreetMap contributors':
+      sheet.querySelector('.mapScale').textContent=cam.place===7?'横排头 · © OpenStreetMap contributors · ODbL':
+        cam.place===6?'岛区 · © OpenStreetMap contributors':
         Shushan.v5&&[4,5].includes(cam.place)?'大蜀山 0.75× · © OpenStreetMap contributors':'游戏内尺度改编 · 非现实等比';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
       centre=null;zoom(0);then=performance.now();
