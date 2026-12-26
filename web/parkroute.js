@@ -26,6 +26,19 @@ const ParkRoute=(()=>{
         }
     }
   }
+  // Footprints are indexed across their full radius. Any trunk crossing a
+  // segment must therefore be in at least one cell of its bounding box.
+  function someInBox(x,z,u,v,test){
+    if(!bins)index();
+    const x0=floor(min(x,u)/4),x1=floor(max(x,u)/4);
+    const z0=floor(min(z,v)/4),z1=floor(max(z,v)/4);
+    if((x1-x0+1)*(z1-z0+1)>obstacles.length)return obstacles.some(test);
+    for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){
+      const bucket=bins.get(i*1024+j);
+      if(bucket?.some(test))return true;
+    }
+    return false;
+  }
   function clear(x,z,r=.24){
     return S.walkable(x,z)&&clearOfObstacles(x,z,r);
   }
@@ -396,5 +409,5 @@ const ParkRoute=(()=>{
     }
     return null;
   }
-  return {reset,clear,clearOfObstacles,walkOnly,passage,bikeLane,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
+  return {reset,clear,clearOfObstacles,someInBox,walkOnly,passage,bikeLane,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
 })();

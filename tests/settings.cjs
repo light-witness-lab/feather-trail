@@ -29,6 +29,27 @@ async function check(browser,width,height){
     await p.waitForFunction(()=>/\d+ Hz/.test($('refreshHint').textContent),null,{timeout:5000});
     console.log(width,await p.innerText('#refreshHint'),await p.innerText('#fpsValue'),'FPS');
     assert.equal(await p.getAttribute('[data-level=high]','aria-pressed'),'true');
+    if(touch){
+      await p.waitForFunction(()=>!FramePace.probing);
+      await hit('#probeFps');
+      assert.ok(await p.isDisabled('#probeFps'));
+      assert.ok(await p.evaluate(()=>FramePace.sampling&&$('fpsValue').textContent==='—'));
+      await hit('#resumeGame');
+      await p.waitForFunction(()=>!dialog.open&&!FramePace.probing);
+      await hit('#settingsBtn');
+      await hit('#probeFps');
+      await p.waitForFunction(()=>!!FramePace.result&&!FramePace.probing,null,{timeout:8000});
+      await p.waitForFunction(()=>/轻载 \d+ Hz .*?\d+( → \d+)? FPS/.test($('probeResult').textContent),null,{timeout:3000});
+      const result=await p.evaluate(()=>FramePace.result);
+      assert.ok(result.light>0);
+      if(result.after!==null)assert.match(await p.innerText('#probeResult'),/\d+ → \d+ FPS/);
+      console.log(width,await p.innerText('#probeResult'));
+      if(url.protocol==='file:')assert.ok(await p.evaluate(()=>{
+        const box=$('panel').getBoundingClientRect(),action=$('resumeGame').getBoundingClientRect();
+        return action.left>=box.left-1&&action.top>=box.top-1&&action.right<=box.right+1&&action.bottom<=box.bottom+1;
+      }),'folded view should display the entire resume button after the test');
+      assert.equal(await p.evaluate(()=>SceneQuality.level),'high');
+    }else assert.equal(await p.locator('#probeFps').count(),0);
     await photo('menu');
     await hit('#resumeGame');
     await p.waitForFunction(()=>parseInt($('frameRate').textContent)>0);

@@ -96,3 +96,30 @@ for(const dynamic of [false,true]){
   test(visible(4,32),true);
   test(visible(4,0),false);
 }
+
+// Exercise both regional levels. A long triangle or an overhanging tree
+// can be hit well outside the cell containing the centre of its bounds.
+{
+  const positions=[],index=[],n=80;
+  const trees=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),n);
+  for(let i=0;i<n;i++){
+    const x=i*256-10240;
+    positions.push(x-96,0,0,x+96,0,0,x,8,0);
+    index.push(3*i,3*i+1,3*i+2);
+    trees.setMatrixAt(i,new T.Matrix4().makeScale(192,8,1).setPosition(x,4,0));
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setIndex(index);
+  for(const mesh of [new T.Mesh(g,new T.MeshBasicMaterial()),trees]){
+    const test=check(mesh);
+    for(let i=0;i<n;i++)for(const offset of [-72,72,112]){
+      const probe=visible(4,i*256-10240+offset);
+      probe.ray.origin.y=1;
+      test(probe,offset!==112);
+      probe.far=3;
+      test(probe,false);
+    }
+  }
+  console.log('PASS cross-region triangle and instance bounds');
+}

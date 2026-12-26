@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['祥云广场纠偏到枫林路入口实地；电视塔螺旋梯/塔顶瞭望台恢复可走；代码许可改为 MIT + NO CLAUDE（MITNC-1.0）；修复：电视塔/发射台大厅与旧酒店落地；撤掉 4.0 西扩旧湖叠层；三处入口铺装不再闪；姥山岛上岛主路空气墙打通；山顶石铺观景广场/小卖铺；桥头平台、桥下黑熊水池与白虎；动物园孔雀园；西扩小湖睡莲与桃花岛亲水台；山路野花','北门按实拍重做四柱三门灰石牌坊（蜀山森林公园）；南门高石挡墙夹窄道、上山石阶与招牌；祥云广场/月季园/桃花岛/苇荡渔音升级','大蜀山 5.0 成为默认入口（?v=4 回看 4.0）：44 站、254 条路网与 29 个水体按统一比例精确对位'];
+  const notes=['大蜀山山顶广场和桃花岛湖径恢复通行。','姥山岛修复老虎塘深坑，调整南船塘渔船、渔村房屋、月亮亭前场和水鸟落点。','加快进岛加载，优化举镜对焦。手机设置新增「检测高刷」，预览调整不影响原片。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

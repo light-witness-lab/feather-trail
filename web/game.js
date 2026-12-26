@@ -841,7 +841,12 @@ function render(now){
     if(!Macro.active)FieldSettings.pause();
     frameTime=now;FramePace.pause();Endurance.pause();return;
   }
-  if(!FramePace.frame(now,!travel&&!shooting&&now-lastCapture>350))return;
+  if(dialog.open&&FramePace.lightFrame(now)){
+    frameTime=now;Endurance.pause();return;
+  }
+  // A lens transition is paused behind settings, so that fixed preview
+  // can be measured even if the menu opened in the middle of a lift.
+  if(!FramePace.frame(now,(!travel||dialog.open)&&!shooting&&now-lastCapture>350))return;
   if(FramePace.changed)World.tune();
   // Settings preview keeps the renderer running, without moving the player,
   // progressing a local race or firing the automatic shutter behind the menu.

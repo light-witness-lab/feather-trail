@@ -168,6 +168,8 @@ const Ridge=(()=>{
       for(const [key,data] of [['position',b.p],['normal',b.n],['color',b.c],['uv',b.uv]])
         if(data.length)g.setAttribute(key,new T.Float32BufferAttribute(data,key==='uv'?2:3));
       g.setIndex(b.ix);
+      // The finished geometry owns typed copies of all five arrays.
+      b.p=b.n=b.c=b.uv=b.ix=null;
       const mesh=new T.Mesh(g,mat);
       mesh.castShadow=mesh.receiveShadow=shadow;
       if(patch){g.computeBoundingBox();patch(mesh,g.boundingBox)}

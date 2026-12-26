@@ -17,6 +17,21 @@ const length=line=>line.reduce((sum,p,i)=>sum+(i?d(p,line[i-1]):0),0);
 for(mobile of [false,true]){
   const land=S.create(new T.Scene(),images,false,mobile?3:1);
   R.reset(land.obstacles);
+  // Reversed segments and footprints extending into adjacent cells.
+  let hits=0;
+  for(let i=0;i<500;i++){
+    const o=land.obstacles[i*73%land.obstacles.length];
+    const x=o.x-6*Math.sin(i),z=o.z+4*Math.cos(i);
+    const dx=2*(o.x-x)+i%3,dz=2*(o.z-z)+i%5,d2=dx*dx+dz*dz;
+    function blocks(q){
+      const ox=q.x-x,oz=q.z-z,t=(ox*dx+oz*dz)/d2;
+      return t>0&&t<1&&(ox-dx*t)**2+(oz-dz*t)**2<q.r*q.r;
+    }
+    const reference=land.obstacles.some(blocks);
+    assert.equal(R.someInBox(x,z,x+dx,z+dz,blocks),reference);
+    if(reference)hits++;
+  }
+  assert.ok(hits>0&&hits<500);
   const wetland=land.roost.members.filter(a=>a.pond&&a.stop>=25);
   assert.equal(wetland.length,4);
   for(const {pond:[x,z,rx,rz],home,refuge} of wetland){

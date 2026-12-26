@@ -281,6 +281,7 @@ const KaifuHalls=(()=>{
     geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
     geo.setAttribute('ornament',new T.Float32BufferAttribute(uv,3));
     geo.setIndex(idx);geo.computeVertexNormals();
+    pos.length=col.length=uv.length=idx.length=0;
     const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
     m.customProgramCacheKey=()=> 'kaifu-'+Number(winter)+'-'+Number(!!precinct);
     m.extensions={derivatives:true};

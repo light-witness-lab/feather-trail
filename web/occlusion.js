@@ -19,6 +19,24 @@ const SightIndex=(()=>{
       }
     };
   }
+  // Skip entire neighbourhoods on a short focus ray. Group by midpoint
+  // only for locality. The union includes overhanging branches, long
+  // triangles and instances spanning several neighbouring cells.
+  function regions(list){
+    for(let width=64;list.length>32&&width<=512;width*=8){
+      const groups=new Map();
+      for(const bin of list){
+        const {min,max}=bin.box;
+        const key=Math.floor((min.x+max.x)/(2*width))*65536+Math.floor((min.z+max.z)/(2*width));
+        let group=groups.get(key);
+        if(!group)groups.set(key,group={box:new T.Box3(),children:[]});
+        group.box.union(bin.box);
+        group.children.push(bin);
+      }
+      list=Array.from(groups.values());
+    }
+    return list;
+  }
   function reaches({ray,far},box,point){
     return box.containsPoint(ray.origin)||
       (ray.intersectBox(box,point)&&point.distanceToSquared(ray.origin)<=far*far);
@@ -83,7 +101,8 @@ const SightIndex=(()=>{
       }
       return false;
     }
-    return probe=>intersects(list,probe);
+    const root=regions(list);
+    return probe=>intersects(root,probe);
   }
 
   // Group the tree instances, keeping their exact local-space Three raycast
@@ -99,11 +118,14 @@ const SightIndex=(()=>{
       bin.ids.push(i);
       bin.box.union(box);
     }
-    const list=grid.finish(),proxy=new T.Mesh(mesh.geometry,mesh.material),hits=[];
-    return probe=>{
-      proxy.material=mesh.material;
-      for(const {box,ids} of list){
+    const root=regions(grid.finish()),proxy=new T.Mesh(mesh.geometry,mesh.material),hits=[];
+    function intersects(list,probe){
+      for(const {box,ids,children} of list){
         if(!reaches(probe,box,point))continue;
+        if(children){
+          if(intersects(children,probe))return true;
+          continue;
+        }
         for(const i of ids){
           if(!reaches(probe,boxes[i],point))continue;
           mesh.getMatrixAt(i,proxy.matrixWorld);
@@ -113,6 +135,10 @@ const SightIndex=(()=>{
         }
       }
       return false;
+    }
+    return probe=>{
+      proxy.material=mesh.material;
+      return intersects(root,probe);
     };
   }
 

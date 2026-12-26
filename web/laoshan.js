@@ -436,6 +436,19 @@ const Laoshan=(()=>{
   const mainStreet=lanes[5].slice(1,3).map(([x,z],i)=>[x,z,...lanes[5][i+2]]);
   const streetDist=(x,z)=>min(...mainStreet.map(line=>seg(x,z,...line)));
   const laneSegments=lanes.flatMap(line=>line.slice(1).map(([x,z],i)=>[...line[i],x,z]));
+  // Terrain paint and vegetation only use path distances below 10 m.
+  // Index whole segments with that margin, including both ends. Keep the
+  // unrestricted path query for navigation and other callers.
+  const laneGrid=new Map(),laneCell=(x,z)=>Math.floor(x/32)*4096+Math.floor(z/32);
+  for(const line of laneSegments){
+    const [x,z,u,v]=line;
+    for(let i=Math.floor((min(x,u)-10)/32);i<=Math.floor((max(x,u)+10)/32);i++)
+      for(let j=Math.floor((min(z,v)-10)/32);j<=Math.floor((max(z,v)+10)/32);j++){
+        const k=i*4096+j;
+        if(!laneGrid.has(k))laneGrid.set(k,[]);
+        laneGrid.get(k).push(line);
+      }
+  }
   const westLoop=(x,z)=>abs(hypot((x+178)/34,(z-246)/28)-1)*28;
   const ridgeLoop=(x,z)=>abs(hypot(x/50,(z-300)/11)-1)*11;
   const templeCourt=(x,z)=>x> -377.4&&x< -356.6&&z> -429.8&&z< -409.4;
@@ -455,14 +468,16 @@ const Laoshan=(()=>{
     const natural=203.85+fade((abs(x)-22)/34)*(5.2*sin(.078*x)+2.5*cos(.142*x)-.84*sin(.28*x));
     return mix(natural,201,fade((x+98)/12)*fade((-32-x)/4));
   }
-  function path(x,z,throughOnly=false){
+  function path(x,z,throughOnly=false,nearby=false){
     if(board(x,z)||harbourSteps(x,z))return 0;
     if(z>=205&&z<=225&&x>=-86&&x<=-48)return min(abs(z-205),abs(z-225),abs(x-promenadeX(z)));
     if(z>144)return min(abs(x),abs(abs(x)-260),abs(z-372-12*sin(x*.024)),abs(abs(x)-88),abs(z-coast(x)-4.5),abs(z-225),abs(z-259-5*cos(x*.041)),
       westLoop(x,z),ridgeLoop(x,z),seg(x,z,-170,259,-170,248.6),
       seg(x,z,-207,coast(-207)+4.5,-207,coast(-207)+10.8),seg(x,z,-212,246,-207,246));
     let best=min(abs((1-radius(x,z))*438-roadDepth(x,z)),pondLoop(x,z),seg(x,z,-367.6,-406.6,-367.6,-410.6));
-    for(const [u,v,a,b] of laneSegments){
+    const lines=nearby?laneGrid.get(laneCell(x,z)):laneSegments;
+    if(lines)for(let i=0;i<lines.length;i++){
+      const line=lines[i],u=line[0],v=line[1],a=line[2],b=line[3];
       if(x<min(u,a)-best||x>max(u,a)+best||z<min(v,b)-best||z>max(v,b)+best)continue;
       best=min(best,seg(x,z,u,v,a,b));
     }
@@ -833,6 +848,27 @@ const Laoshan=(()=>{
   coordinates.get(ducks).unshift([5,0,44],[-18,0,5],[-43,0,15]);
   const surfaceWalk=surface(walkable,false,()=>true);
 
+  // Snapshot a fixed set of footprints. Later plantings must not affect
+  // the placement rules of earlier passes. Use the same test for walking.
+  function footprints(list){
+    const grid=new Map(),key=(i,j)=>i*8192+j;
+    for(const o of list){
+      for(let i=Math.floor((o.x-o.r)/12);i<=Math.floor((o.x+o.r)/12);i++)
+        for(let j=Math.floor((o.z-o.r)/12);j<=Math.floor((o.z+o.r)/12);j++){
+          const k=key(i,j);
+          if(!grid.has(k))grid.set(k,[]);
+          grid.get(k).push(o);
+        }
+    }
+    return (x,z,r)=>{
+      for(let i=Math.floor((x-r)/12);i<=Math.floor((x+r)/12);i++)
+        for(let j=Math.floor((z-r)/12);j<=Math.floor((z+r)/12);j++){
+          const bucket=grid.get(key(i,j));
+          if(bucket)for(const o of bucket)if((o.x-x)**2+(o.z-z)**2<(o.r+r)**2)return true;
+        }
+      return false;
+    };
+  }
   function create(scene,images){
     let seed=76453;
     const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
@@ -985,6 +1021,8 @@ const Laoshan=(()=>{
       scene.add(mesh);
       return mesh;
     }
+    // Only short distances are needed to paint paths and clear vegetation.
+    const nearPath=(x,z,throughOnly)=>min(10,path(x,z,throughOnly,true));
     // Moss, mineral shore, stone paths and a small switchback ring trail.
     const groundMap=texture(images['moss-small']);
     // A skirt of wooded ridges continues beyond the two walking boundaries.
@@ -1069,7 +1107,7 @@ const Laoshan=(()=>{
           if((j===0||j===nz)&&i%2)y=(terrainRelief(x-2,z)+terrainRelief(x+2,z))/2;
         }
         if(z0<144)roadUV.push((1-radius(x,z))*438-roadDepth(x,z));
-        const p=path(x,z);
+        const p=nearPath(x,z);
         // The finer quay grid must not reseed the cottages or the forest.
         const extra=fine&&(i%2||j%2);
         const wear=extra?.5+.5*cos(idx*41):random();
@@ -1861,7 +1899,7 @@ const Laoshan=(()=>{
     for(let row=0;row<15;row++)for(let j=0;j<35;j++){
       const x=-5-row*15.5+12*sin(.42*j+row*.17)+3*random(),z=-658+j*15.3+12*cos(row*.58)+random()*4;
       if(cottages.some(([u,v])=>hypot(x-u,z-v)<13.4))continue;
-      if(!villageLot(x,z)||radius(x,z)>.954||path(x,z,true)<8.5||pondD(x,z)<2||x< -185&&z< -564||
+      if(!villageLot(x,z)||radius(x,z)>.954||nearPath(x,z,true)<8.5||pondD(x,z)<2||x< -185&&z< -564||
          x< -180&&z> -260||inPlot(x,z)||trees.some(([u,,v])=>hypot(u-x,v-z)<9))continue;
       const front=z> -270&&x< -74;
       const w=9+random()*3.8,d=(8.6+random()*4.1)*(front?.82:1);
@@ -2102,7 +2140,7 @@ const Laoshan=(()=>{
     // Small groves between the last village houses and the fishing cove.
     for(let j=0;j<92;j++){
       const x=-301+151*(.5+.5*sin(j*13.824)),z=-246+143*(.5+.5*cos(j*5.81));
-      if(radius(x,z)>.978||bed(x,z)<1.3||path(x,z)<4||pondD(x,z)<2||
+      if(radius(x,z)>.978||bed(x,z)<1.3||nearPath(x,z)<4||pondD(x,z)<2||
          cottages.some(([u,v])=>hypot(x-u,z-v)<9))continue;
       const y=bed(x,z),h=5.6+2.2*sin(j);
       put(wood,cyl,x,y+h*.34,z,.16,h*.81,.16,0x69533d);
@@ -2228,7 +2266,7 @@ const Laoshan=(()=>{
     // Tea terraces above the village, following the western fold.
     for(let j=0;j<18;j++)for(let i=0;i<14;i++){
       const x=217+4*j+6*cos(i*.24),z=-655+10*i+2.1*j;
-      if(path(x,z)>4)box(solids,x,bed(x,z)+.18,z,2.3,1.8,10.1,0x446d39,.08*sin(i*.24));
+      if(nearPath(x,z)>4)box(solids,x,bed(x,z)+.18,z,2.3,1.8,10.1,0x446d39,.08*sin(i*.24));
     }
     // The abandoned hotel follows the skew axis of the lake edge. Five
     // storeys above grade, open portico, and lower links between the wings.
@@ -2509,7 +2547,7 @@ const Laoshan=(()=>{
           const r=24+rand()*45,d=45+rand()*29;
           if(d>67&&r<49||hypot(r-half,bend-d)<turn+width+.9)continue;
           const [a,b]=courtPoint(side*r,d);
-          if(path(a,b)<2||bed(a,b)<2)continue;
+          if(nearPath(a,b)<2||bed(a,b)<2)continue;
           tuft(side*r,d,.45+rand()**2*1.96,i%4===0);
         }
         for(let i=0;i<80;i++){
@@ -2642,7 +2680,7 @@ const Laoshan=(()=>{
         const a=x+(pick()-.5)*195,b=z+(pick()-.5)*120;
         const d=foundationDistance(a,b);
         const [r,depth]=courtPlan(a,b);
-        if(depth>42&&abs(r)<44||d<.5||abs(a-x-2)<5||path(a,b)<2.8||d>9&&pick()>.27)continue;
+        if(depth>42&&abs(r)<44||d<.5||abs(a-x-2)<5||nearPath(a,b)<2.8||d>9&&pick()>.27)continue;
         const y=bed(a,b),h=pick()<.13?3.6+pick()*2.1:1.24+pick()*1.44;
         for(let k=0;k<2;k++)
           put(shrubs,leafcard,a,y+h*.38,b,h*1.22,h,1,k?0x829454:0xa89451,pick()*PI);
@@ -2848,7 +2886,7 @@ const Laoshan=(()=>{
     }
     // Keep tree stems away from waypoints and bird-foot positions. Put
     // the trunk on the uphill side if either side would cross the trail.
-    const built=obstacles.slice();
+    const built=footprints(obstacles);
     const blocked=(list,x,z,r)=>list.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+r)**2);
     for(const tip of trees){
       const [x,y,z]=tip;
@@ -2856,14 +2894,14 @@ const Laoshan=(()=>{
       for(let j=0;j<12;j++){
         const angle=PI*j/6,dx=1.67*cos(angle),dz=1.67*sin(angle);
         const a=x+dx,b=z+dz;
-        const score=min(path(a,b),3.5)-.34*abs(bed(a,b)-y+2)
+        const score=min(nearPath(a,b),3.5)-.34*abs(bed(a,b)-y+2)
           +dx*Math.sign(x)*.25-(blocked(obstacles,a,b,.36)?8:0);
         if(score>best){best=score;root=[a,b]}
       }
       tree(...root,5.33+1.88*random(),.209,tip);
     }
     function clear(x,z,r){
-      if(board(x,z)||path(x,z)<r+1.23||hypot(x-towerX,z-centre)<5.3)return false;
+      if(board(x,z)||nearPath(x,z)<r+1.23||hypot(x-towerX,z-centre)<5.3)return false;
       if(z<144){
         if(hypot(x-towerX,z-centre)<18||bed(x,z)<.6||inPlot(x,z)||villageLot(x,z)||radius(x,z)>.962||z>61&&abs(x)<3)return false;
         if(templeCourt(x,z)||pondD(x,z)<1.34||tigerBank(x,z)||moonD(x,z)<5||abs(x-tiger.x)<5&&z>tiger.z&&z< -346)return false;
@@ -2874,11 +2912,11 @@ const Laoshan=(()=>{
       }
       if(z>206&&z<268&&abs(x)<3+(264-z)*.115)return false;
       if(z<81&&z>-5&&abs(x+2)<3.6)return false;
-      return !blocked(built,x,z,r);
+      return !built(x,z,r);
     }
     // A sparse lattice keeps the enlarged forests out of the O(n²)
     // collision loop. A grove's spacing already separates its own trunks.
-    const roots=obstacles.slice();
+    const roots=footprints(obstacles);
     // More distant canopy uses simple tapered trunks and crossed boughs.
     // A sparse grid separates stems at source, so tree count does not
     // turn the placement pass into a quadratic search.
@@ -2887,7 +2925,7 @@ const Laoshan=(()=>{
     function grove(x0,z0,w,d,spacing){
       for(let a=0;a<w;a+=spacing)for(let b=0;b<d;b+=spacing){
         const x=x0+a+random()*spacing*.67,z=z0+b+random()*spacing*.67;
-        if(!clear(x,z,1.65)||blocked(roots,x,z,.85))continue;
+        if(!clear(x,z,1.65)||roots(x,z,.85))continue;
         const y=relief(x,z);
         const edge=z>144&&(z>430||x>300||x<-353);
         if(z<144&&radius(x,z)>.88&&random()<.52)continue;
@@ -2917,7 +2955,7 @@ const Laoshan=(()=>{
       const x=(random()-.5)*(i%2?1310:690)+(i%2?123:0),z=i%2?random()*1014-912:random()*230+196;
       if(!clear(x,z,.19))continue;
       const d=2+random()*3.89;
-      if(path(x,z)<d*.42+.74||z>144&&z<coast(x)+14&&x>61||z>217&&z<234&&abs(x)<63||
+      if(nearPath(x,z)<d*.42+.74||z>144&&z<coast(x)+14&&x>61||z>217&&z<234&&abs(x)<63||
          z>60&&z<83&&abs(x)<9||abs(x)<5&&z<-65)continue;
       clump(shrubs,x,relief(x,z)+d*.152,z,d,d*.79,0x87ab51,random()*5);
     }
@@ -2926,7 +2964,7 @@ const Laoshan=(()=>{
     blade.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,.17,1,.45],3));blade.computeVertexNormals();
     for(let i=0;i<(mobile?5200:8600);i++){
       const x=(random()-.5)*(i%2?1310:690)+(i%2?123:0),z=i%2?random()*1014-912:random()*230+198;
-      if(abs(x)<1.58||path(x,z)<1.06)continue;
+      if(abs(x)<1.58||nearPath(x,z)<1.06)continue;
       if(board(x,z)||templeCourt(x,z)||zhongCourt(x,z)||ridgeCourt(x,z)||pondD(x,z)<1.34||hypot(x+207,z-216.1)<5)continue;
       const y=bed(x,z);
       if(y<-.26||tigerBank(x,z))continue;
@@ -3078,7 +3116,7 @@ const Laoshan=(()=>{
     })();
     for(let j=0;j<86;j++){
       const x=hotel.x+(random()-.5)*165,z=hotel.z+random()*52+12;
-      if(abs(x-hotel.x)>8&&path(x,z)>4)clump(shrubs,x,bed(x,z)+.61,z,3+random()*4,2.1,0x799354,random()*PI);
+      if(abs(x-hotel.x)>8&&nearPath(x,z)>4)clump(shrubs,x,bed(x,z)+.61,z,3+random()*4,2.1,0x799354,random()*PI);
     }
     // Irregular thickets close the gaps between the tile roofs and both
     // wooded headlands. Use a local seed so the rest of the island stays put.
@@ -3090,7 +3128,7 @@ const Laoshan=(()=>{
       for(let j=0;j<1280;j++){
         const x=-448+411*rand(),z=-335+403*rand();
         if(z> -100&&x> -93||z< -280&&x< -267||x> -70&&z< -170)continue;
-        const y=bed(x,z),p=path(x,z),bush=j%3===0;
+        const y=bed(x,z),p=nearPath(x,z),bush=j%3===0;
         if(y<.72||p<(bush?4.26:5.15)||streetDist(x,z)<12||pondD(x,z)<2)continue;
         if(occupied.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+(bush?1.47:3.15))**2))continue;
         const h=bush?1.33+rand()*2.83:6.3+rand()*6.7;
@@ -3151,7 +3189,7 @@ const Laoshan=(()=>{
       plaque('月 亮 亭','竹 园    /    老 虎 塘',x,bed(x,z)+2.55,z-2.61,PI,1.64,.59,false);
       for(let k=0;k<64;k++){
         const u=26+(k%2?1:-1)*(5+8*sin(k*7.71)**2),v=-442+k*1.36;
-        if(path(u,v)<3||!clear(u,v,.16))continue;
+        if(nearPath(u,v)<3||!clear(u,v,.16))continue;
         const y=bed(u,v),h=7.38+2*sin(k*1.4),a=k*2.42;
         const tip=[u+cos(a)*1.5,y+h,v+sin(a)*1.5];
         bar(stems,[u,y-.31,v],tip,.08,k%3?0x96a64e:0x6d883a,true);
@@ -3260,7 +3298,7 @@ const Laoshan=(()=>{
         shade(x+1,z+1.3,w*.73,d*.95,-yaw);
         for(const side of [-1,1]){
           const u=x+side*w*.41,v=z-d/2-.86-sin(yaw)*(u-x);
-          if(path(u,v)<3.6||abs(u+234)<1.8)continue;
+          if(nearPath(u,v)<3.6||abs(u+234)<1.8)continue;
           for(let k=0;k<3;k++)put(shrubs,leafcard,u,bed(u,v)+.5,v,2.45,1.65,1,
             k===0?0x9aab52:0x6b9247,k*PI/3+rand()*.37);
         }
@@ -3270,7 +3308,7 @@ const Laoshan=(()=>{
       const hillside=obstacles.filter(o=>o.x> -200&&o.x< -78&&o.z< -581&&o.z> -727);
       for(let i=0;i<150;i++){
         const x=-186+rand()*92,z=-718+rand()*118;
-        if(radius(x,z)>.955||path(x,z)<4.6||blocked(hillside,x,z,4.9))continue;
+        if(radius(x,z)>.955||nearPath(x,z)<4.6||blocked(hillside,x,z,4.9))continue;
         const y=bed(x,z),h=5.7+rand()*6.2;
         if(y<3)continue;
         const trunk={x,z,r:.2};
@@ -3287,7 +3325,7 @@ const Laoshan=(()=>{
       const occupied=obstacles.filter(o=>o.z< -490&&o.z> -728&&o.x<0&&o.x> -331);
       for(let j=0;j<460;j++){
         const x=-318+258*(.5+.5*sin(j*13.17)),z=-696+171*(.5+.5*sin(j*29.11));
-        if(radius(x,z)>.961||path(x,z)<5||pondD(x,z)<2||blocked(occupied,x,z,3.8))continue;
+        if(radius(x,z)>.961||nearPath(x,z)<5||pondD(x,z)<2||blocked(occupied,x,z,3.8))continue;
         const y=bed(x,z),h=7.78+2.78*cos(j*2.17);
         put(wood,cone,x,y+.21*h,z,.24,h*.79,.24,0x644735);
         const o={x,z,r:.22};
@@ -4285,6 +4323,9 @@ const Laoshan=(()=>{
       }
       if(b.source===tackle)fishingGear=mesh;
       patch(mesh,b.i.length>=27000);
+      // Three has copied these arrays into typed attributes. Live scene
+      // callbacks can retain the batch records for the whole visit.
+      b.p=b.n=b.c=b.u=b.i=null;
       if([joinery,goods,storefront,lettering].includes(b))streetDetails.push(mesh);
       if([grass,trim,shrubs,stems,copse,glow].includes(b.source||b))
         details.push([mesh,b.source?islandZ:141]);
@@ -4362,15 +4403,7 @@ const Laoshan=(()=>{
     };
     for(const g of [cube,cone,cyl,tube,leafcard,stone,boulder,oct,ring,blade,bud,smallTrunk])g.dispose();
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6]).catch(()=>{}),0);
-    const grid=new Map(),key=(i,j)=>i*8192+j;
-    for(const o of [...obstacles,...railFeet]){
-      for(let i=Math.floor((o.x-o.r)/12);i<=Math.floor((o.x+o.r)/12);i++)
-        for(let j=Math.floor((o.z-o.r)/12);j<=Math.floor((o.z+o.r)/12);j++){
-          const k=key(i,j);
-          if(!grid.has(k))grid.set(k,[]);
-          grid.get(k).push(o);
-        }
-    }
+    const occupiedGround=footprints([...obstacles,...railFeet]);
     function openGround(x,z,r){
       if(!surfaceWalk(x,z))return false;
       // At the concave shore/jetty join a diagonal can just graze the water.
@@ -4379,11 +4412,7 @@ const Laoshan=(()=>{
       const pierZ=z+gap;
       if(r>.24&&abs(x)<8&&pierZ>9&&pierZ<32&&
           !walkable(x+(x<0?-r:r),pierZ+r))return false;
-      for(let i=Math.floor((x-r)/12);i<=Math.floor((x+r)/12);i++)
-        for(let j=Math.floor((z-r)/12);j<=Math.floor((z+r)/12);j++){
-          if(grid.get(key(i,j))?.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+r)**2))return false;
-        }
-      return true;
+      return !occupiedGround(x,z,r);
     }
 
     return {obstacles,occluders,lakeLife,openGround,setSplats:()=>0,

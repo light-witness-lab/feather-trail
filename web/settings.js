@@ -20,17 +20,41 @@ const FieldSettings=(()=>{
     try{shown=localStorage.getItem('xy:showFps')==='1'}catch{}
     sync();
     window.addEventListener('scenequalitychange',()=>{pause();sync()});
-    window.addEventListener('visibilitychange',pause);
+    dialog.addEventListener('close',stopProbe);
+    document.addEventListener('visibilitychange',()=>{
+      stopProbe();pause();
+      if(!document.hidden)FramePace.resume();
+    });
+  }
+  function stopProbe(){
+    if(FramePace.cancelProbe())World.tune();
   }
   function pause(){frames=first=0;value='—';FramePace.resetRate()}
   function refreshLabel(){
     const el=$('refreshHint');
     if(!el)return;
-    const {rate,hz,peak,scale}=FramePace;
+    const {rate,hz,peak,scale,menuRate,probing,result,atMinimum}=FramePace;
     const current=rate||hz;
-    const label=current?'浏览器近期约 '+current+' Hz':'正在测量浏览器刷新率';
-    const best=peak&&peak>current+6?' · 峰值 '+peak+' Hz':'';
-    el.textContent='自动高刷 · '+label+best+(scale<1?' · 预览 '+Math.round(scale*100)+'%':'');
+    const label=current?'浏览器回调约 '+current+' Hz':'正在测量刷新频率';
+    const best=peak>current+6?' · 峰值 '+peak+' Hz':menuRate?' · 启动时 '+menuRate+' Hz':'';
+    el.textContent=label+best+(!Macro.active&&scale<1?' · 预览 '+Math.round(scale*100)+'%':'');
+    const button=$('probeFps');
+    if(!button)return;
+    button.disabled=probing;
+    button.textContent=probing?'检测中…':'检测高刷';
+    const summary=$('probeResult');
+    if(probing)summary.textContent=FramePace.sampling?'正在测量轻载回调，预览会短暂停住。':'正在对比预览负载，请保持当前画面。';
+    else if(result){
+      const {before,after,improved,light}=result;
+      const reference=light?'轻载 '+light+' Hz · ':'';
+      const preview=after===null?'预览 '+before:'降低预览分辨率 '+before+' → '+after;
+      const near60=n=>Math.abs(n-60)<=2;
+      const note=improved?'已调整预览。':
+        near60(light)&&near60(before)&&(after===null||near60(after))?'轻载也约 60，可检查系统和应用刷新率。':
+        light>=85&&before<light*.8?'预览低于轻载帧率，可尝试流畅画质。':
+        after===null?'已是最低预览分辨率。':'已恢复原预览。';
+      summary.textContent=reference+preview+' FPS。'+note;
+    }else summary.textContent=atMinimum?'已是最低预览分辨率，可测轻载帧率。':'对比轻载和游戏预览，不影响照片。';
   }
   function frame(now){
     FramePace.measure(now);
@@ -64,10 +88,12 @@ const FieldSettings=(()=>{
         </div>
       </div>
       <p id="prefsHint"></p>
-      <div class="prefsRow"><strong>设置预览帧率</strong><span class="prefsMeter"><b id="fpsValue">—</b> FPS</span>
+      <div class="prefsRow"><strong>预览帧率</strong><span class="prefsMeter"><b id="fpsValue">—</b> FPS</span>
         <button id="fpsSwitch" role="switch" aria-label="游戏中显示帧率"><span>常显</span><i></i></button>
       </div>
-      <p id="refreshHint"></p>
+      ${!Macro.active&&matchMedia('(pointer:coarse)').matches?
+        '<div class="probeRow"><div><div id="refreshHint"></div><span id="probeResult" role="status"></span></div><button id="probeFps" type="button">检测高刷</button></div>':
+        '<p id="refreshHint"></p>'}
       ${FieldAccount.user?'<div class="prefsRow prefsSave"><span role="status" id="syncStatus">玩家编号 '+FieldAccount.user.id+'</span><button id="syncSave">同步存档</button></div>':'<p>游客进度仅存本机，清除网站数据会丢失。'+(FieldAccount.enabled?'回首页登录可同步鸟类图鉴。':'')+'</p>'}
       <div class="prefsActions"><button id="exitGame">退出游戏</button><button id="resumeGame">继续游戏</button></div>
       ${window.WebRelease?'<details class="activityPrefs" id="releaseNotes"><summary>近期更新</summary></details>':''}
@@ -87,6 +113,9 @@ const FieldSettings=(()=>{
     if(activity)activity.onchange=()=>window.PlayerActivity.set(activity.checked);
     sync();
     for(const b of dialog.querySelectorAll('[data-level]'))b.onclick=()=>SceneQuality.set(b.dataset.level);
+    if($('probeFps'))$('probeFps').onclick=()=>{
+      if(FramePace.probe(true)){pause();sync()}
+    };
     $('fpsSwitch').onclick=()=>{
       shown=!shown;
       try{localStorage.setItem('xy:showFps',shown?'1':'0')}catch{}
@@ -103,6 +132,7 @@ const FieldSettings=(()=>{
     $('exitGame').onclick=confirmExit;
   }
   function confirmExit(){
+    stopProbe();
     const warning=LiveRoom.self?'将离开当前真人房。':BirdRace.running?'本场鸟赛将结束。':'';
     $('panelTitle').textContent='退出游戏？';
     $('panel').innerHTML='<p>'+warning+'退出将结束本轮，重新出发时两块电池和存储卡补满。照片和图鉴保留。刷新或切换地图会沿用当前余量。</p>'+

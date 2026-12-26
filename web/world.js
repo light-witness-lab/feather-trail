@@ -219,7 +219,7 @@ const World = (() => {
     highPreview=SceneQuality.level==='high';
     // Allow the desktop HD preview to shed supersampling on slow frames.
     // Original photo exports still use previewRatio, independent of this tier.
-    FramePace.configure(mobilePreview||highPreview,highPreview);
+    FramePace.configure(mobilePreview||highPreview,highPreview,mobilePreview);
     previewRatio=highPreview
       ?Math.min(Math.max(dpr,1.15),2.25,2400/edge)
       :Math.min(dpr,1.5,1650/edge);
@@ -373,10 +373,12 @@ const World = (() => {
   function screened(x,z){
     const dx=x-cam.x,dz=z-cam.z,d2=dx*dx+dz*dz;
     if(!d2)return false;
-    return land.obstacles.some(o=>{
+    function blocks(o){
       const ox=o.x-cam.x,oz=o.z-cam.z,t=(ox*dx+oz*dz)/d2;
       return t>0&&t<1&&(ox-dx*t)**2+(oz-dz*t)**2<o.r*o.r;
-    });
+    }
+    return typeof ParkRoute==='undefined'||land.obstacles.length<64
+      ?land.obstacles.some(blocks):ParkRoute.someInBox(cam.x,cam.z,x,z,blocks);
   }
   let lastFoot=0,vault;
   function advance(dx,dz){

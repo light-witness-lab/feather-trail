@@ -58,7 +58,7 @@ console.log('PASS display cadence, slow-frame response, idle, shutter, recovery 
 function phone(menuHz){
   const loop=fresh();
   let t=1;
-  for(let i=0;i<65;i++)loop.browserFrame(t+=1000/menuHz);
+  if(menuHz)for(let i=0;i<65;i++)loop.browserFrame(t+=1000/menuHz);
   loop.configure(true,true);
   function sample(hz,seconds,stable=true){
     let changes=0;
@@ -71,7 +71,17 @@ function phone(menuHz){
     }
     return changes;
   }
-  return {loop,sample};
+  function light(hz){
+    const steps=hz*2;
+    for(let i=0;i<steps&&loop.sampling;i++){
+      t+=1000/hz;
+      loop.browserFrame(t);
+      assert.ok(loop.lightFrame(t));
+    }
+    assert.equal(loop.sampling,false);
+    assert.equal(loop.lightFrame(t),false);
+  }
+  return {loop,sample,light};
 }
 const ordinary=phone(60);
 assert.equal(ordinary.sample(60,10),0);
@@ -139,3 +149,86 @@ const low=phone(60);
 assert.equal(low.sample(30,6),2,'a stationary scene may also overload a 60 Hz phone');
 assert.equal(low.loop.scale,.8);
 console.log('PASS menu sampling, immediate half refresh, partial slowdown and idle overload');
+
+// A cold direct entry can miss the picker sample altogether. Probe once,
+// and restore sharpness if the host continues to deliver exactly 60 Hz.
+const direct=phone(0);
+direct.loop.configure(true,true,true);
+assert.equal(direct.sample(60,20),2);
+assert.equal(direct.loop.scale,1);
+assert.equal(direct.loop.result.before,60);
+assert.equal(direct.loop.result.after,60);
+assert.equal(direct.loop.result.improved,false);
+direct.loop.configure(true,true,true);
+assert.equal(direct.sample(60,20),0,'do not repeat on orientation change');
+assert.equal(direct.loop.probe(),true);
+assert.equal(direct.loop.probe(),false);
+assert.equal(direct.sample(60,1.3),1);
+assert.equal(direct.sample(120,2),0);
+assert.equal(direct.loop.result.after,120);
+assert.equal(direct.loop.result.improved,true);
+assert.equal(direct.loop.scale,.8);
+assert.equal(direct.loop.probing,false);
+assert.equal(direct.loop.probe(),false,'already at minimum preview scale');
+assert.equal(locked.sample(60,10),0);
+locked.loop.resume();
+assert.equal(locked.sample(60,1.3),1,'recheck after foregrounding');
+locked.sample(120,2);
+assert.equal(locked.loop.scale,.8);
+assert.equal(locked.loop.result.improved,true);
+assert.equal(picker.menuRate,120);
+console.log('PASS mobile startup, manual high-refresh test and background recovery');
+
+// Even when the menu itself runs at 60, check the first sustained
+// half-rate HD scene once. A permanently capped browser stays sharp.
+for(const rate of [60,120]){
+  const queue=[];
+  const loop=fresh({document:{hidden:false},requestAnimationFrame:f=>queue.push(f),cancelAnimationFrame:()=>{}});
+  const stop=loop.sampleMenu();
+  let t=1;
+  while(queue.length)queue.shift()(t+=1000/60);
+  stop();
+  assert.equal(loop.menuRate,60);
+  loop.configure(true,true,true);
+  let n=0;
+  for(let i=0;i<460;i++){
+    t+=1000/(loop.scale===1?60:rate);
+    loop.browserFrame(t);
+    if(loop.frame(t,true)&&loop.changed)n++;
+  }
+  assert.equal(loop.scale,rate===60?1:.8);
+  assert.equal(n,rate===60?2:1);
+}
+for(const [light,preview] of [[60,60],[120,60],[120,120]]){
+  const test=phone(0);
+  assert.ok(test.loop.probe(true));
+  test.light(light);
+  assert.equal(test.loop.hz,0,'light callbacks are not displayed FPS');
+  assert.equal(test.sample(60,1.2),1);
+  test.sample(preview,2);
+  const result=test.loop.result;
+  assert.equal(result.light,light);
+  assert.equal(result.before,60);
+  assert.equal(result.after,preview);
+  assert.equal(test.loop.scale,preview===60?1:.8);
+}
+const cancel=phone(0);
+cancel.loop.probe(true);
+assert.equal(cancel.loop.cancelProbe(),false);
+assert.equal(cancel.loop.probing,false);
+assert.equal(cancel.loop.lightFrame(123),false);
+cancel.loop.probe(true);
+cancel.light(120);
+cancel.sample(60,1.2);
+assert.equal(cancel.loop.scale,.8);
+assert.equal(cancel.loop.cancelProbe(),true,'leaving the dialog must resize back');
+assert.equal(cancel.loop.scale,1);
+assert.equal(cancel.loop.result,null);
+assert.ok(low.loop.atMinimum);
+assert.ok(low.loop.probe(true),'light sampling still works at minimum');
+low.light(120);
+low.sample(30,1.3);
+assert.equal(low.loop.result.light,120);
+assert.equal(low.loop.result.before,30);
+assert.equal(low.loop.result.after,null);
+console.log('PASS 60 Hz picker, light vs rendered FPS, cancellation and minimum tier');

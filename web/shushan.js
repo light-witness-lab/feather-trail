@@ -617,6 +617,11 @@ const ShushanLocal=(()=>{
       return [x+rx*cos(u),a.home[1],z+rz*sin(u)];
     }
     let last=-1,lastViewer;
+    // Called for both current and potential perches every frame. Avoid
+    // constructing argument arrays for each bird in a large flock.
+    function alarmAt(a,point,cam,screened,feeding){
+      return Wildlife.alarm(a.id,point[0],point[1],point[2],cam,screened,feeding);
+    }
     // Keep the current feet fixed. Only reassign the *next* branch, avoiding
     // an immediate return unless all other contacts are unsafe.
     function chooseBranch(a,cam,screened){
@@ -678,7 +683,7 @@ const ShushanLocal=(()=>{
       for(const a of members){
         if(a.flock!=='sparrow'||a.away||a.trip||a.depart!=null||!cam||
           Math.abs(cam.x-a.at[0])>11||Math.abs(cam.z-a.at[2])>11)continue;
-        if(Wildlife.alarm(a.id,...a.at,cam,screened,true)===2)startled.add(a.stop);
+        if(alarmAt(a,a.at,cam,screened,true)===2)startled.add(a.stop);
       }
       for(const a of members){
         if(a.flock&&cam&&!a.trip){
@@ -734,10 +739,10 @@ const ShushanLocal=(()=>{
         // A selected foreground singer can still forage, hop and swim.
         // Don't send it across the park with an unrelated flock alarm.
         if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;continue}
-        const alarm=a.arrival?0:Wildlife.alarm(a.id,...a.at,cam,screened,a.feeding&&!a.away);
+        const alarm=a.arrival?0:alarmAt(a,a.at,cam,screened,a.feeding&&!a.away);
         if(a.feeding||a.towerSeat||a.waterside||a.canopy){
           const to=a.away?a.home:a.refuge;
-          let safe=Wildlife.alarm(a.id,...to,cam,screened,a.feeding&&a.away)===0;
+          let safe=alarmAt(a,to,cam,screened,a.feeding&&a.away)===0;
           const due=a.stay??(a.flock==='sparrow'?(a.away?14:32)+7*sin(a.landed+a.phase):a.flock?(a.away?23:14)+7*sin(a.landed+a.phase):a.canopy?15+6*sin(a.phase+a.landed):a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
           if(a.spots&&a.away&&!safe){a.landed=t;continue}
           if(a.flock==='sparrow'&&!a.away){
@@ -764,7 +769,7 @@ const ShushanLocal=(()=>{
         }
         if(alarm===1)notify?.(1,a.id);
         if(!a.away&&alarm===2)startled.add(a.stop);
-        if(a.away&&(alarm===2||t-a.landed>8+3*sin(a.phase))&&Wildlife.alarm(a.id,...a.home,cam,screened)!==2){
+        if(a.away&&(alarm===2||t-a.landed>8+3*sin(a.phase))&&alarmAt(a,a.home,cam,screened)!==2){
           a.depart=t;
           if(alarm===2)notify?.(2,a.id);
         }
@@ -773,7 +778,7 @@ const ShushanLocal=(()=>{
         if(a.trip)return;
         // One alarm, several waves. Avoid flying straight back at the player.
         if(a.feeding||a.towerSeat||a.waterside||a.canopy||typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key))return;
-        if(startled.has(a.stop)&&!a.away&&a.depart==null&&Wildlife.alarm(a.id,...a.refuge,cam,screened)!==2)
+        if(startled.has(a.stop)&&!a.away&&a.depart==null&&alarmAt(a,a.refuge,cam,screened)!==2)
           a.depart=t+.05+.24*(i%4)+.08*(1+cos(a.phase));
         if(a.depart!=null&&t>=a.depart){
           if(!a.away)notify?.(2,a.id);

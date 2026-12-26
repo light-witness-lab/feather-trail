@@ -174,39 +174,45 @@ const BirdFlight=(()=>{
     const root=body[front+Math.round((rings-front)*(neck>.8?.49:longTail?.23:raptor?.272:.32))];
     const hinge=root.cx+.005,top=root.cy+root.ry*(raptor?.48:.4);
     const wingStart=pos.length/3,feathers=[];
-    for(const side of [-1,1]){
-      const base=pos.length/3;
-      for(let i=0;i<=rows;i++){
-        const t=i/rows;
-        for(let j=0;j<=cols;j++){
-          // The span runs from the scapulars toward the tip of this bird's
-          // folded wing. Use wider, separated primaries on soaring birds.
-          const f=j/cols,edge=j%(broad?4:2)===0?1:0;
-          const distance=(longTail?.18:.26)+(longTail?.285:.43)*t+.072*f;
-          const index=front+(rings-front)*distance,k=Math.floor(index);
-          const p={};
-          for(const key of ['x','y','nx','ny','mid','radius'])p[key]=blend(body[k][key],body[k+1][key],index-k);
-          const shade=(1.02-.14*f-.07*t)*(1-edge*(.04+.3*ease((t-.26)/.6)))*
-            (raptor?1-.08*ease((t-.2)/.45)*cos(PI*j):1);
-          const hand=ease((t-.42)/.58);
-          vertex(0,0,0,p,-.84+(.93-.27*hand)*f,shade*(1-.13*hand*f));
-          const notch=broad?(edge?(raptor?.11:.061):j%2?.015:0):.021*edge;
-          const taper=pointed?.39:owl?.18:.235;
-          const round=(broad?.14:pointed?.035:.097)*(1-f)**4;
-          const reach=span*t*(1-hand*(taper*f*f+round+notch*hand+(raptor?.055*cos(PI*f*2):0)));
-          const sweep=osprey?.17*t*t-.14*sin(PI*t)**2:
-            (scythe?.4:swallow?.26:pointed?.19:longTail?.12:raptor?.14:.15)*t*t-.075*sin(PI*t);
-          const width=chord*(.78+.32*sin(PI*t))*(1-hand*(scythe?.85:pointed?.54:broad?.13:.39));
-          // Round the wrist over several rows so even a fully flexed wing
-          // has a continuous leading edge. These distances are pose invariant.
-          const d=reach-.43*span,joint=.135*span;
-          const outer=abs(d)<joint?(d+joint)**2/(4*joint):max(0,d);
-          feathers.push({side,t,reach,outer,inner:reach-outer,x:hinge+width*(.34-f)-sweep,
-            camber:.037*sin(PI*f)*sin(PI*t),twist:width*(.38-f)*t,flex:.12*f*hand});
-        }
+    // Left and right use the same source, joints and feather motion. Store
+    // each sample once, retaining separate vertices and triangle ordering.
+    for(let i=0;i<=rows;i++){
+      const t=i/rows;
+      for(let j=0;j<=cols;j++){
+        // The span runs from the scapulars toward the tip of this bird's
+        // folded wing. Use wider, separated primaries on soaring birds.
+        const f=j/cols,edge=j%(broad?4:2)===0?1:0;
+        const distance=(longTail?.18:.26)+(longTail?.285:.43)*t+.072*f;
+        const index=front+(rings-front)*distance,k=Math.floor(index);
+        const p={};
+        for(const key of ['x','y','nx','ny','mid','radius'])p[key]=blend(body[k][key],body[k+1][key],index-k);
+        const shade=(1.02-.14*f-.07*t)*(1-edge*(.04+.3*ease((t-.26)/.6)))*
+          (raptor?1-.08*ease((t-.2)/.45)*cos(PI*j):1);
+        const hand=ease((t-.42)/.58);
+        vertex(0,0,0,p,-.84+(.93-.27*hand)*f,shade*(1-.13*hand*f));
+        const notch=broad?(edge?(raptor?.11:.061):j%2?.015:0):.021*edge;
+        const taper=pointed?.39:owl?.18:.235;
+        const round=(broad?.14:pointed?.035:.097)*(1-f)**4;
+        const reach=span*t*(1-hand*(taper*f*f+round+notch*hand+(raptor?.055*cos(PI*f*2):0)));
+        const sweep=osprey?.17*t*t-.14*sin(PI*t)**2:
+          (scythe?.4:swallow?.26:pointed?.19:longTail?.12:raptor?.14:.15)*t*t-.075*sin(PI*t);
+        const width=chord*(.78+.32*sin(PI*t))*(1-hand*(scythe?.85:pointed?.54:broad?.13:.39));
+        // Round the wrist over several rows so even a fully flexed wing
+        // has a continuous leading edge. These distances are pose invariant.
+        const d=reach-.43*span,joint=.135*span;
+        const outer=abs(d)<joint?(d+joint)**2/(4*joint):max(0,d);
+        feathers.push({t,reach,outer,inner:reach-outer,x:hinge+width*(.34-f)-sweep,
+          camber:.037*sin(PI*f)*sin(PI*t),twist:width*(.38-f)*t,flex:.12*f*hand});
       }
-      grid(base,rows,cols);
     }
+    grid(wingStart,rows,cols);
+    const opposite=wingStart+feathers.length;
+    for(let i=wingStart;i<opposite;i++){
+      pos.push(0,0,0);
+      uv.push(uv[2*i],uv[2*i+1]);
+      rgb.push(rgb[3*i],rgb[3*i+1],rgb[3*i+2]);
+    }
+    grid(opposite,rows,cols);
     // Extended tarsi and trailing toes. Pick a solid texel on the bird's
     // own leg, even for a left-facing source or a one-channel mask.
     const legStart=pos.length/3,hip=body[front+Math.round((rings-front)*.65)];
@@ -269,13 +275,15 @@ const BirdFlight=(()=>{
           positions.setXY(k,hip.cx+x*c-y*s,hip.cy+x*s+y*c);
         }
       }
+      const twistScale=.15+.35*flare+.48*(tip-shoulder),sweep=action.sweep||0;
       for(let i=0;i<feathers.length;i++){
         const f=feathers[i],{inner,outer}=f;
-        const x=f.x-fold*f.reach*(raptor?.76:1)+.065*shoulder*f.t-(action.sweep||0)*f.t;
-        const twist=f.twist*(.15+.35*flare+.48*(tip-shoulder));
+        const x=f.x-fold*f.reach*(raptor?.76:1)+.065*shoulder*f.t-sweep*f.t;
+        const twist=f.twist*twistScale;
         const y=top+f.camber+extension*(s1*inner+s2*outer-f.flex*(tip-shoulder)+twist);
-        const z=f.side*(root.rz*.54+extension*(c1*inner+c2*outer*(1-pull*.28)));
-        positions.setXYZ(wingStart+i,x,y,z);
+        const z=root.rz*.54+extension*(c1*inner+c2*outer*(1-pull*.28));
+        positions.setXYZ(wingStart+i,x,y,-z);
+        positions.setXYZ(opposite+i,x,y,z);
       }
       positions.needsUpdate=true;
     }

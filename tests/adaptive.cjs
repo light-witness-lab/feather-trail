@@ -26,12 +26,14 @@ async function check(browser,quality){
     assert.equal(await p.evaluate(()=>cam.dpr),initial);
     const dev=await p.context().newCDPSession(p);
     const touch=(type,...touchPoints)=>dev.send('Input.dispatchTouchEvent',{type,touchPoints});
-    const point=await p.evaluate(()=>{
+    // The first three actors can be behind a branch or off screen while
+    // the entry flock is still populating. Wait for a touchable eye.
+    const point=await (await p.waitForFunction(()=>{
       for(const b of group.filter(b=>b.visible&&!b.flight).sort((a,b)=>a.depth-b.depth)){
         const x=b.left+b.sw*b.eye[0],y=b.sy+b.sh*b.eye[1];
-        if(document.elementFromPoint(x,y)===canvas&&World.onBird(b,x,y))return {x,y,key:b.key};
+        if(document.elementFromPoint(x,y)===canvas&&World.onBird(b,x,y)&&World.eyeVisible(b,group))return {x,y,key:b.key};
       }
-    });
+    },null,{timeout:12000})).jsonValue();
     assert.ok(point,'visible starting bird');
     const finger={x:point.x,y:point.y,id:1};
     await touch('touchStart',finger);
