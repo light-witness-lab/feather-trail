@@ -363,8 +363,10 @@ const Wildlife=(()=>{
   let waterCover=[];
   function leafEdges(life){
     if(!life?.pads?.length)return [];
-    const {line,wet}=life.cover||life.feeding,points=[];
-    for(const {x,z,s,rot} of life.pads){
+    const surface=life.cover||life.feeding,points=[];
+    for(const {x,y,z,s,rot} of life.pads){
+      // Mountain ponds have their own food, water level and shoreline.
+      const {line,wet}=life.basins?.find(b=>Math.abs(y-b.feeding.line)<.06)?.feeding||surface;
       for(let i=0;i<3;i++){
         const r=s+.22+i*.49,a=rot+2.1*i;
         const u=x+r*Math.cos(a),v=z+r*Math.sin(a);
@@ -642,10 +644,10 @@ const Wildlife=(()=>{
   // Probe the crossing even when both endpoints happen to be open water.
   function islandPassage(a,b){
     const d=dist(a,b);
-    if(d>30)return false;
+    if(d>30||Math.abs(a[1]-b[1])>.05)return false;
     for(let i=1;i<d;i++){
       const x=a[0]+(b[0]-a[0])*i/d,z=a[2]+(b[2]-a[2])*i/d;
-      if(Laoshan.floor(x,z)>.02||Laoshan.board(x,z))return false;
+      if(Math.abs(Laoshan.waterAt(x,z)-a[1])>.05||Laoshan.floor(x,z)>a[1]+.02||Laoshan.board(x,z))return false;
     }
     return true;
   }
@@ -841,7 +843,7 @@ const Wildlife=(()=>{
           const p=[x+2.2*Math.sin(angle),y,z+2.2*Math.cos(angle)];
           const [u,,v]=p;
           const wet=site===7?Heng.swimmingWater(u,v)&&Math.abs(Heng.waterAt(u,v)-y)<.05:
-            site===6?Laoshan.floor(u,v)<0&&!Laoshan.board(u,v)&&islandPassage(a.at,p):
+            site===6?Math.abs(Laoshan.waterAt(u,v)-y)<.05&&Laoshan.floor(u,v)<y&&!Laoshan.board(u,v)&&islandPassage(a.at,p):
             site===3?(v<-3||Trail.lake3D(u,v)<.96)&&!Trail.board(u,v,site):
             Trail.lake2D(u,v)<.96&&!Trail.board(u,v,site);
           if(wet&&localMove(a,p)&&available(a,p)&&openPassage(a.at,p)){start(a,p,t,'swim');return}

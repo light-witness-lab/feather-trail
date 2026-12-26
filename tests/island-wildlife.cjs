@@ -23,7 +23,13 @@ function begin(low=false){
     assert.deepEqual([p.x,p.y,p.z],[...lake.spots(id)[i]]);
   }
 }
-const stops=[[0,225],[-88,lake.coast(-88)+4.5],[88,lake.coast(88)+4.5],[0,264],
+const pondDucks=lake.spots(7).filter(([x,y,z])=>y===lake.tiger.water);
+assert.ok(pondDucks.length>=2,'no swimming route in 老虎塘');
+for(const [x,y,z] of pondDucks){
+  assert.equal(y,lake.waterAt(x,z));
+  assert.ok(lake.floor(x,z)<y&&!lake.board(x,z));
+}
+const stops=[[78,-348],[0,225],[-88,lake.coast(-88)+4.5],[88,lake.coast(88)+4.5],[0,264],
   [0,91],[0,-48],[lake.towerX-14,-420],[520,-340],[-320,-191]];
 for(const [x,z] of [...stops.map(([x,z])=>[x,lake.worldZ(z)]),
   [-131,64],[-78.9,55],[lake.promenadeX(152),152],[-131,-84],[-131,-153],[...lake.courtView]]){
@@ -49,7 +55,7 @@ for(const zoom of [false,true]){
       const q=prev[j];
       if(p.mode==='swim'){
         swims++;
-        assert.ok(!lake.board(p.x,p.z)&&lake.floor(p.x,p.z)<.06);
+        assert.ok(!lake.board(p.x,p.z)&&lake.floor(p.x,p.z)<lake.waterAt(p.x,p.z)+.06);
       }
       if(p.mode==='flight')flights++;
       // A repositioned local bird must be outside the view at both ends.

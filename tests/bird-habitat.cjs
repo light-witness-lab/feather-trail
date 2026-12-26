@@ -30,7 +30,7 @@ function wet(site,[x,y,z]){
       (z<163.5&&x>=Trail.shore(z)&&x<=Trail.far(z,site));
     case 3:return z<=-2.38||Trail.lake3D(x,z)<=1.006;
     case 4:case 5:return x>=Shushan.bank(z)-.49||Shushan.lakeD(x,z)<=1;
-    case 6:return Laoshan.bed(x,z)<=0;
+    case 6:return Laoshan.bed(x,z)<=Laoshan.waterAt(x,z);
     case 7:return Heng.waterDist(x,z)<=0;
     default:throw Error('Unmapped site '+site);
   }
@@ -45,7 +45,7 @@ function kind(id){
 for(const [site,[place]] of habitats.entries()){
   const scene=new THREE.Scene();
   const obstacles=[];
-  const field=site===4||site===5?Shushan.create(scene,images,site===5,1):site===7?Heng.create(scene,images):
+  const field=site===4||site===5?Shushan.create(scene,images,site===5,1):site===7?Heng.create(scene,images):site===6?Laoshan.create(scene,images):
     site===2||site===3?maps.Lowlands.build(scene,site,obstacles,[],images):null;
   const trunks=(field?.obstacles||obstacles).filter(o=>o.bark).map(o=>o.bark);
   const members=field?.roost?.members||[];
@@ -80,7 +80,7 @@ for(const [site,[place]] of habitats.entries()){
       if(!p||p.length<3||!p.every(Number.isFinite))throw Error(label+' '+stage+' invalid point');
       const inWater=wet(site,p);
       if(inWater){
-        const [x,y,z]=p,water=site===7?Heng.waterAt(x,z):site===6?0:
+        const [x,y,z]=p,water=site===7?Heng.waterAt(x,z):site===6?Laoshan.waterAt(x,z):
           (site===4||site===5)&&Shushan.lakeD(x,z)<=1?(Shushan.lake.y??-.24):Trail.water;
         if(y<water-.055||habitat==='游禽'&&Math.abs(y-water)>.055)bad.push(stage+' water height '+point(p));
       }

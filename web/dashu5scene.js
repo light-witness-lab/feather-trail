@@ -367,7 +367,9 @@ const Dashu5Scene=(()=>{
             const r=width*(k*.25-.5),xx=a-r*sin(angle),zz=b+r*cos(angle),q=p.length/3;
             // Keep the paved switchback above unpaved spurs at crossings.
             const lift=avenue?.083:kind==='summit'?.078:surface===detail?.026:.043;
-            p.push(xx,stairs?ground(xx,zz)+(slab?-.11:.046):paving(xx,zz)+lift,zz);
+            const surfaceY=stairs?ground(xx,zz)+(slab?-.11:.046):paving(xx,zz)+lift;
+            const underDeck=S.summitDeck(xx,zz,.25)||hypot(xx-stations[5].x,zz-stations[5].z)<5.4;
+            p.push(xx,underDeck?min(surfaceY,S.peak-.03):surfaceY,zz);
             uv.push(k/4,(dist+len*j/n)/width);
             if(k&&paved)ix.push(q-6,q-1,q,q-6,q,q-5);
           }
@@ -1122,25 +1124,52 @@ const Dashu5Scene=(()=>{
           im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);
         }
       }
-      // 桃花岛：绕湖的桃花林（粉花树冠 + 深色树干），替换原来稀疏的黄灌木。
+      // Forked orchard trees. Use the same bark and cutout boughs as
+      // the woodland, with flatter, asymmetric fans on the branch tips.
       {
-        const st=stations[27],tr=[],cr=[],pinks=[0xf1afbd,0xf6c5cf,0xe998ae,0xf8d4d9];
+        const st=stations[27],sprays=[];
+        const colours=[[0xffbcce,0xf595ab,0xffdfdc],[0xb1ca68,0x99b762,0x759449],
+          [0xd9ac51,0xca7738,0xc98746],[0xc4cfce,0x94a4a5,0xdadede]][season];
         for(let k=0;k<90;k++){
           const a=k*2.399,rr=7.2+14*((k*13)%23)/22,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
           if(S.trail(x,z,true)<1.3||!S.walkable(x,z)||S.board(x,z))continue;
-          const y=ground(x,z),h=2.8+1.0*((k*5)%6)/5;
-          tr.push([x,y+h/2,z,h]);
+          const y=ground(x,z),h=2.8+1.0*((k*5)%6)/5,batch=cell(x,z);
+          batch.near.push([x,y+h*.25-.09,z,.16,h*.54+.24,.16,0x99735c]);
+          batch.far.push([x,y+h*.68,z,4.9,h*1.3,1,colours[k%3]]);
           for(let j=0;j<4;j++){
-            const aa=j*1.571+k*.4,rd=.55+.3*((k+j)%3)/2;
-            cr.push([x+cos(aa)*rd,y+h+.1+.25*((k+j)%2),z+sin(aa)*rd,.58+.25*((k+j)%4)/3,pinks[(k+j)%pinks.length]]);
+            const aa=j*1.571+k*.4,rd=.82+.45*((k+j)%3)/2;
+            const u=x+cos(aa)*rd,v=z+sin(aa)*rd,t=y+h*(.72+.22*sin(aa*3));
+            limb(batch,[[x,y+h*.4,z],[x+.36*(u-x),y*.48+t*.52+.28,z+.36*(v-z)],[u,t,v]],[.082,.06,.018]);
+            for(let l=0;l<2;l++)sprays.push([u,t+.14,v,2.14,1.48,1,colours[(k+j+l)%3],aa+l*1.57,.26*sin(k+j)]);
           }
         }
-        if(tr.length){
-          const ti=new T.InstancedMesh(new T.CylinderGeometry(.16,.25,1,6),lambert({color:0x5a4130}),tr.length);ti.name='桃花岛 · 桃树';const dm=new T.Object3D();
-          tr.forEach((t,i)=>{dm.position.set(t[0],t[1],t[2]);dm.scale.set(1,t[3],1);dm.rotation.set(0,i*.8,0);dm.updateMatrix();ti.setMatrixAt(i,dm.matrix);});ti.instanceMatrix.needsUpdate=true;scene.add(ti);
-          const ci=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),lambert({color:0xffffff}),cr.length);ci.name='桃花岛 · 花冠';const cm=new T.Object3D(),col=new T.Color();
-          cr.forEach((c,i)=>{cm.position.set(c[0],c[1],c[2]);cm.scale.setScalar(c[3]);cm.rotation.set(0,i*.7,0);cm.updateMatrix();ci.setMatrixAt(i,cm.matrix);ci.setColorAt(i,col.setHex(c[4]));});ci.instanceMatrix.needsUpdate=true;if(ci.instanceColor)ci.instanceColor.needsUpdate=true;scene.add(ci);
+        // Retain the cutout and fine leaf shading without multiplying
+        // the pink blossom colour by the source texture's green channel.
+        const bloom=season===0?lambert({map:leaf,alphaTest:.41,side:T.DoubleSide}):leaves;
+        if(season===0)bloom.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+            vec4 flower=texture2D(map,vMapUv);
+            float shade=dot(flower.rgb,vec3(.26,.63,.11));
+            diffuseColor*=vec4(vec3(.43+1.55*shade),flower.a);
+          `);
+        };
+        instances(sprays,new T.PlaneGeometry(),bloom,'桃花岛 · 花冠');
+      }
+      // Natural drifts along the shoulders of the south trail. A local
+      // sequence keeps the route, wildlife and forest seeds unchanged.
+      if(!winter){
+        const st=stations[6],blooms=[],petals=season===2?[0xf3ab45,0xe99942,0xf3dc84]:[0xfa97a0,0xffc969,0xf9ebd6,0xe97c8b];
+        for(let i=0;i<132;i++){
+          const a=i*2.4,d=3.8+13*(i%23)/23,x=st.x+cos(a)*d,z=st.z+sin(a)*d;
+          if(S.trail(x,z,true)<1.25||!S.walkable(x,z)||S.board(x,z))continue;
+          const y=ground(x,z);
+          bush(x,y,z,1.32,3);
+          for(let j=0;j<9;j++){
+            const r=.14+.32*(j%4)/3,h=.52+.13*sin(i+j*3.3);
+            blooms.push([x+r*cos(a+j*2.4),y+h,z+r*sin(a+j*2.4),.093,.063,.093,petals[i%petals.length],j,.34*sin(j)]);
+          }
         }
+        instances(blooms,new T.IcosahedronGeometry(1,0),lambert({color:0xffffff}),'南坡花谷 · 林下花带');
       }
       // Two timber pond-side decks (北塘 / 南塘), with a low rail and a bench.
       for(const i of [34,35]){
@@ -1473,10 +1502,10 @@ const Dashu5Scene=(()=>{
     // mapped trails; no height/grid or route changes.
     Dashu5Polish.build({T,scene,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush});
     yield 83;
-    // 全山定位：其余 21 个还没有站牌的站，各立一块小木牌（站名 + 海拔）。
+    // 全山定位：其余还没有站牌的站，各立一块小木牌（站名 + 海拔）。
     // 西扩、山门、开福寺、动物园已有设计过的牌，不重复；6 个登山路标站沿用原路标。
     {
-      const have=new Set([15,19,21,22,23,24,25,26,27,28,33,34,35,36,41,42,43]);
+      const have=new Set([5,15,19,21,22,23,24,25,26,27,28,33,34,35,36,41,42,43]);
       const postMat=lambert({color:0x5b4735}),plateMat=new T.MeshBasicMaterial();
       for(let i=0;i<stations.length;i++){
         const st=stations[i];if(have.has(i)||st.ascent)continue;

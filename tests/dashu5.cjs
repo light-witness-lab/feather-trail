@@ -1,4 +1,4 @@
-// Local browser regression for the opt-in ?v=5 0.75x world.
+// Local browser regression for the default ?v=5 0.75x world.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
 (async()=>{
@@ -23,8 +23,22 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         '南门岗亭墙','南门蓝色遮阳棚','南门绿色铁栅','南门石挡墙','南门登山石阶','南门登山扶手',
         '南门标识牌面','南门岗亭牌',
         '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口绿色围栏柱',
-        '祥云广场 · 服务木屋','祥云广场 · 花池','月季园 · 月季花丛','桃花岛 · 花冠','苇荡渔音 · 芦苇','苇荡渔音 · 观鸟木台'])features[n]=0;
+        '祥云广场 · 服务木屋','祥云广场 · 花池','月季园 · 月季花丛','桃花岛 · 花冠','南坡花谷 · 林下花带','苇荡渔音 · 芦苇','苇荡渔音 · 观鸟木台'])features[n]=0;
       World.field.scene.traverse(o=>{if(o.name in features)features[o.name]++});
+      const top=S.stations[5],plaza=[];
+      for(let i=0;i<40;i++){
+        const t=i*Math.PI/20;
+        plaza.push(S.floor(top.x+5.75*Math.cos(t),top.z+5.75*Math.sin(t)));
+      }
+      // The 4.0 rail used to cut the new stone compass in half.
+      const crossing=[];
+      const shore=S.stations[27],a=-.35;
+      for(let i=3;i<=15;i++){
+        const x=shore.x+i*Math.cos(a),z=shore.z+i*Math.sin(a);
+        const rise=S.floor(x+Math.sin(a),z-Math.cos(a))-S.floor(x-Math.sin(a),z+Math.cos(a));
+        if(Math.abs(rise)>.65)throw Error('桃花岛 path slopes into water at '+i);
+      }
+      for(let u=-5;u<=3;u+=.2)crossing.push(World.clear(top.x+u,top.z,.3));
       const oldWest={};
       for(const n of ['西扩湿地','木栈道桥面','祥云广场亲水栈道','桃花岛木栈道','祥云广场小木屋']){
         oldWest[n]=0;World.field.scene.traverse(o=>{if(o.name===n)oldWest[n]++});
@@ -62,7 +76,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       const tg=[tt.x+Math.cos(ta)*(tt.stairOut+.5),tt.z+Math.sin(ta)*(tt.stairOut+.5)];
       const td=[tt.x+Math.cos(tb)*3.6,tt.z+Math.sin(tb)*3.6];
       const towerClimb={gate:S.walkable(tg[0],tg[1]),gateFloor:+S.floor(tg[0],tg[1]).toFixed(1),top:S.walkable(td[0],td[1]),topFloor:+S.floor(td[0],td[1]).toFixed(1),topY:tt.top};
-      return {n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,bridge,towerClimb,xiangyun:[S.stations[25].x,S.stations[25].z,S.stations[25].H],
+      return {plaza,crossing,n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,bridge,towerClimb,xiangyun:[S.stations[25].x,S.stations[25].z,S.stations[25].H],
         range:[Math.min(...S.stations.map(s=>s.H)),Math.max(...S.stations.map(s=>s.H))],
         names:S.stations.slice(12,20).map(s=>s.name),bad,ntree,canopy,ferns,
         route:+S.roadMetres.toFixed(0),bounds:[S.westEdge,S.bank(0),S.north,S.limit],tower:S.tower.x+','+S.tower.z,
@@ -127,6 +141,9 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.ok(data.features['祥云广场 · 服务木屋']>=1,'祥云广场 visitor cabin');
     assert.ok(data.features['祥云广场 · 花池']>=1,'祥云广场 flower beds');
     assert.ok(data.features['月季园 · 月季花丛']>=1,'月季园 rose clusters');
+    assert.ok(data.plaza.every(y=>Math.abs(y-data.peak)<.01),'unsupported plaza rim');
+    assert.ok(data.crossing.every(Boolean),'summit boardwalk cut by old railing');
+    assert.equal(data.features['南坡花谷 · 林下花带'],1);
     assert.ok(data.features['桃花岛 · 花冠']>=1,'桃花岛 blossom crowns');
     assert.ok(data.features['苇荡渔音 · 芦苇']>=1,'苇荡渔音 reeds');
     assert.ok(data.features['苇荡渔音 · 观鸟木台']>=1,'苇荡渔音 viewing deck');

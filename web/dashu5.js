@@ -106,6 +106,7 @@ const Dashu5=(()=>{
   for(const l of lakeData)l.outline=l.radial.map((r,i)=>[l.x+r*cos(i*PI/48),l.z+r*sin(i*PI/48)]);
   const mainLakeStation=stations[2];
   const lake=(lakeData.slice().sort((a,b)=>hypot(a.x-mainLakeStation.x,a.z-mainLakeStation.z)-hypot(b.x-mainLakeStation.x,b.z-mainLakeStation.z))[0])||{x:0,z:0,rx:1,rz:1,radial:Array(96).fill(1),y:0};
+  const peachLake=lakeData.find(l=>hypot(l.x-stations[27].x,l.z-stations[27].z)<45);
   function edgeOf(l,a){
     let f=((a/(2*PI))%1+1)%1*96,i=f|0,t=f-i;
     return l.radial[i]*(1-t)+l.radial[(i+1)%96]*t;
@@ -122,11 +123,26 @@ const Dashu5=(()=>{
   // moving it away from its target coordinate. Lake beds sit below the water.
   function ground(x,z){
     let h=elevation(x,z);
-    if(base.summitDeck(x,z,2.4))h=peak;
+    // Blend the full union of the two decks into the approach. A hard
+    // edge on the old oval left the east half of the circular pad in air.
+    if(abs(x+45)<22&&abs(z)<19){
+      const st=stations[5],d=min(hypot(x-st.x,z-st.z)-6.2,
+        (hypot((x+45.5)/7.4,z/10.5)-1)*7.4);
+      h+=(peak-h)*smooth((6-d)/4.8);
+    }
     for(const l of lakeData){
       if(abs(x-l.x)>140||abs(z-l.z)>140)continue;
       const r=radius(l,x,z);
-      if(r<1.26){
+      if(l===peachLake&&r<1.5){
+        // The lakeside path is only 5.6 m from the water. A percentage
+        // of the long radius cut into the path on its long side. Measure
+        // this bank in metres, with a shallow toe below the waterline.
+        const edge=hypot(x-l.x,z-l.z)-edgeOf(l,Math.atan2(z-l.z,x-l.x));
+        if(edge<4){
+          const toe=l.y-.21-.74*smooth(-edge/2.6);
+          h=toe+(h-toe)*smooth(edge/4);
+        }
+      }else if(r<1.26){
         const target=l.y-.95;
         h+=(target-h)*smooth((1.25-r)/.14)*smooth((1.25-r)/.10);
       }

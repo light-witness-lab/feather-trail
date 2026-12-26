@@ -12,6 +12,7 @@ const Dashu5Polish=(()=>{
     function findSpot(st,rads,minTrail,extra=0){
       for(const rr of rads)for(let k=0;k<32;k++){
         const a=(k+.37)/32*2*PI,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
+        if(st===stations[5]&&(cos(a)>.6||S.summitDeck(x,z,2.1)))continue;
         if(clear(x,z,minTrail)&&!obstacles.some(o=>hypot(o.x-x,o.z-z)<o.r+extra))return {x,z,a};
       }
       return null;
@@ -20,7 +21,7 @@ const Dashu5Polish=(()=>{
       const g=new T.Group();g.position.set(x,ground(x,z),z);g.rotation.y=yaw;scene.add(g);
       mesh(new T.BoxGeometry(1.65,.12,.44),wood,prefix+' · 长凳',false,g).position.y=.48;
       for(const lx of [-.62,.62])mesh(new T.BoxGeometry(.12,.46,.35),stone,prefix+' · 长凳腿',false,g).position.set(lx,.23,0);
-      mesh(new T.BoxGeometry(1.65,.36,.08),wood2,prefix+' · 靠背',false,g).position.set(0,.85,-.22);
+      mesh(new T.BoxGeometry(1.65,.43,.08),wood2,prefix+' · 靠背',false,g).position.set(0,.74,-.19);
       return g;
     }
     function addLamp(x,z,prefix='山道',h=2.5){
@@ -34,10 +35,27 @@ const Dashu5Polish=(()=>{
     // ── 1. 山顶观景小广场 ─────────────────────────────────────────────
     {
       const st=stations[5],cx=st.x,cz=st.z,cy=ground(cx,cz);
-      const pad=mesh(new T.CylinderGeometry(5.2,5.4,.14,40),stone,'山顶广场 · 石台');pad.position.set(cx,cy+.07,cz);
+      // Stone joints align with the compass. Bake the variation once,
+      // without an extra draw call for each slab.
+      const tiles=document.createElement('canvas');tiles.width=tiles.height=512;
+      const ink=tiles.getContext('2d');
+      ink.fillStyle='#968d7d';ink.fillRect(0,0,512,512);
+      for(let j=0;j<16;j++)for(let i=-1;i<16;i++){
+        ink.fillStyle=['#c3baa8','#bbb29f','#c8bfad','#beb5a3'][(i+17+j*7+i*j)%4];
+        ink.fillRect(i*32+(j%2)*16,j*32,31,31);
+      }
+      const tileMap=texture(tiles);tileMap.anisotropy=2;
+      const pavingY=cy+.058; // 2 cm above the adjacent timber boards
+      const pad=mesh(new T.CylinderGeometry(5.2,5.4,.14,40),lambert({map:tileMap}),'山顶广场 · 石台');pad.position.set(cx,pavingY-.07,cz);
       const step=mesh(new T.CylinderGeometry(5.68,5.88,.08,40),stone2,'山顶广场 · 台阶');step.position.set(cx,cy-.035,cz);
       for(const r of [5.2,3.2,1.55]){
-        const rg=mesh(new T.TorusGeometry(r,.055,5,44),gold,'山顶广场 · 石缘');rg.rotation.x=PI/2;rg.position.set(cx,cy+.145,cz);
+        const rg=mesh(new T.TorusGeometry(r,.04,6,72),gold,'山顶广场 · 石缘');rg.rotation.x=PI/2;rg.position.set(cx,pavingY,cz);rg.scale.z=.22;
+      }
+      // Fill the remaining timber planters, leaving the viewing axis open.
+      for(const [x,z] of S.summitPits){
+        if(hypot(x-cx,z-cz)<7.5)continue;
+        for(let k=0;k<5;k++)
+          bush(x+.48*cos(k*2.4),cy+.06,z+.48*sin(k*2.4),.78+.14*(k%2),3,season===0&&k===3);
       }
       // east-side viewing rail: only where no trail enters the circle
       let prev=null;
@@ -52,45 +70,49 @@ const Dashu5Polish=(()=>{
         }
         prev={x,z};
       }
-      for(const a of [2.2,3.25,4.35]){
+      for(const a of [2.2,4.35]){
         const bx=cx+cos(a)*3.8,bz=cz+sin(a)*3.8;
-        if(clear(bx,bz,.2))addBench(bx,bz,Math.atan2(cx-bx,cz-bz),'山顶广场');
+        if(clear(bx,bz,.2))addBench(bx,bz,Math.atan2(cx-bx,cz-bz),'山顶广场').position.y=pavingY;
       }
       for(const a of [.35,2.75,4.65]){
         const lx=cx+cos(a)*4.9,lz=cz+sin(a)*4.9;
-        if(clear(lx,lz,.2))addLamp(lx,lz,'山顶广场',2.7);
+        if(clear(lx,lz,.2))addLamp(lx,lz,'山顶广场',2.7).position.y=pavingY;
       }
       // Coin telescope on the city-facing side.
       {
-        const a=.22,x=cx+cos(a)*4.7,z=cz+sin(a)*4.7;
+        const a=.045,x=cx+cos(a)*4.7,z=cz+sin(a)*4.7;
         if(clear(x,z,.4)){
-          const g=new T.Group();g.position.set(x,cy+.13,z);g.rotation.y=Math.atan2(cos(a),sin(a));scene.add(g);
+          const g=new T.Group();g.position.set(x,pavingY,z);g.rotation.y=Math.atan2(cos(a),sin(a));scene.add(g);
           mesh(new T.CylinderGeometry(.07,.1,1.15,8),metal,'山顶广场 · 望远镜柱',false,g).position.y=.58;
-          mesh(new T.BoxGeometry(.2,.22,.62),metal,'山顶广场 · 望远镜',false,g).position.set(0,1.32,0);mesh(new T.CylinderGeometry(.13,.16,.12,8),metal,'山顶广场 · 望远镜口',false,g).position.set(0,1.32,.34);mesh(new T.CylinderGeometry(.13,.16,.12,8),metal,'山顶广场 · 望远镜口',false,g).position.set(0,1.32,-.34);
+          mesh(new T.BoxGeometry(.2,.22,.62),metal,'山顶广场 · 望远镜',false,g).position.set(0,1.32,0);
+          for(const side of [-1,1]){
+            const rim=mesh(new T.CylinderGeometry(.13,.16,.12,8),metal,'山顶广场 · 望远镜口',false,g);
+            rim.position.set(0,1.32,side*.34);rim.rotation.x=side*PI/2;
+          }
         }
       }
       // Summit marker: bronze compass rose in the paving.
       {
         const tick=lambert({color:0xb29158});
-        for(let k=0;k<8;k++){const a=k*PI/4,ll=k%2?.62:1.15,bar=mesh(new T.BoxGeometry(.055,.025,ll),tick,'山顶广场 · 方位针',false);bar.position.set(cx+sin(a)*ll*.56,cy+.15,cz+cos(a)*ll*.56);bar.rotation.y=a;}
+        for(let k=0;k<8;k++){const a=k*PI/4,ll=k%2?.62:1.15,bar=mesh(new T.BoxGeometry(.055,.025,ll),tick,'山顶广场 · 方位针',false);bar.position.set(cx+sin(a)*ll*.56,pavingY+.003,cz+cos(a)*ll*.56);bar.rotation.y=a;}
       }
       // small shop on a trail-free side + a wish-tag rack (real summit has a kiosk)
-      let kp=findSpot(st,[7.4,8.3,9.2,10.1,11.2,12.2],3.0,3.2);
+      const kp=findSpot(st,[7.4,8.3,9.2,10.1,11.2,12.2],3.0,3.2);
       if(kp){
         const kg=new T.Group();kg.position.set(kp.x,ground(kp.x,kp.z),kp.z);kg.rotation.y=Math.atan2(cx-kp.x,cz-kp.z);scene.add(kg);
-        mesh(new T.BoxGeometry(2.9,.18,2.25),stone,'山顶小卖铺 · 台基',false,kg).position.y=.09;
-        mesh(new T.BoxGeometry(2.5,2.05,1.7),lambert({color:0xeadcc0}),'山顶小卖铺 · 墙',false,kg).position.y=1.4;
+        mesh(new T.BoxGeometry(2.9,.88,2.25),stone,'山顶小卖铺 · 台基',false,kg).position.y=-.28;
+        mesh(new T.BoxGeometry(2.5,2.52,1.7),lambert({color:0xeadcc0}),'山顶小卖铺 · 墙',false,kg).position.y=1.4;
         for(const x of [-1.18,1.18])for(const z of [-.76,.76])mesh(new T.BoxGeometry(.12,2.55,.12),wood,'山顶小卖铺 · 木柱',false,kg).position.set(x,1.58,z);
         mesh(new T.BoxGeometry(2.35,.11,.62),wood,'山顶小卖铺 · 柜台',false,kg).position.set(0,.92,1.12);
         mesh(new T.BoxGeometry(2.0,.9,.07),lambert({color:0x263a35}),'山顶小卖铺 · 窗口',false,kg).position.set(0,1.65,.88);
         for(const sd of [-1,1]){const rf=mesh(new T.BoxGeometry(3.35,.15,1.45),lambert({color:0x46534a}),'山顶小卖铺 · 瓦顶',false,kg);rf.position.set(0,2.95,sd*.62);rf.rotation.x=sd*.4;}
-        mesh(new T.BoxGeometry(3.45,.18,.25),lambert({color:0x33403a}),'山顶小卖铺 · 脊',false,kg).position.y=3.43;
+        mesh(new T.BoxGeometry(3.45,.18,.25),lambert({color:0x33403a}),'山顶小卖铺 · 脊',false,kg).position.y=3.24;
         const c=document.createElement('canvas');c.width=512;c.height=150;const q=c.getContext('2d');q.fillStyle='#173a2f';q.fillRect(0,0,512,150);q.strokeStyle='#c4a361';q.lineWidth=5;q.strokeRect(5,5,502,140);q.fillStyle='#f4e1a9';q.textAlign='center';q.textBaseline='middle';q.font='bold 68px sans-serif';q.fillText('山顶小卖铺',256,75,470);
-        const pl=mesh(new T.PlaneGeometry(2.15,.63),new T.MeshBasicMaterial({map:texture(c)}),'山顶小卖铺 · 招牌',false,kg);pl.position.set(0,2.7,1.08);
+        const pl=mesh(new T.PlaneGeometry(1.78,.49),new T.MeshBasicMaterial({map:texture(c)}),'山顶小卖铺 · 招牌',false,kg);pl.position.set(0,2.39,.87);
         // wish-tag rack beside the stall
-        mesh(new T.BoxGeometry(.12,1.65,.12),wood,'山顶许愿架 · 柱',false,kg).position.set(-2.1,.83,.6);
+        for(const x of [-2.1,-3.4])mesh(new T.BoxGeometry(.12,2.1,.12),wood,'山顶许愿架 · 柱',false,kg).position.set(x,.6,.6);
         for(const y of [1.34,1.55])mesh(new T.BoxGeometry(1.35,.07,.07),wood,'山顶许愿架 · 横杆',false,kg).position.set(-2.76,y,.6);
-        for(let j=0;j<7;j++){const tag=mesh(new T.BoxGeometry(.15,.30,.045),lambert({color:j%2?0xb8392e:0xd7a55a}),'山顶许愿牌',false,kg);tag.position.set(-3.33+j*.19,1.1+(j%3)*.07,.66);tag.rotation.z=(j%3-1)*.08;}
+        for(let j=0;j<7;j++){const tag=mesh(new T.BoxGeometry(.15,.30,.045),lambert({color:j%2?0xb8392e:0xd7a55a}),'山顶许愿牌',false,kg);tag.position.set(-3.33+j*.19,1.22+(j%3)*.07,.66);tag.rotation.z=(j%3-1)*.08;}
         obstacles.push({x:kp.x,z:kp.z,r:1.9});
       }
     }

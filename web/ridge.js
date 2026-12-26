@@ -387,7 +387,11 @@ const Ridge=(()=>{
     // ── 山顶观景台 ── A broad oval plaza replaces the old sliver deck.
     // Planks, rails, lamps and tree pits all sit on the same level as floor().
     const deck=Shushan.peak,cx=-45.5,rz=10.5,rx=7.4;
-    const pits=Shushan.summitPits;
+    // In 5.0 the stone overlook extends the timber deck to the east.
+    // Leave one continuous walking surface across the old rail line.
+    const plaza=summitOnly?Shushan.stations[5]:null;
+    const overlaps=(x,z,margin=0)=>plaza&&Math.hypot(x-plaza.x,z-plaza.z)<5.9+margin;
+    const pits=Shushan.summitPits.filter(([x,z])=>!overlaps(x,z,1.6));
     const inPit=(x,z)=>pits.some(([px,pz])=>(x-px)**2+(z-pz)**2<1.1);
     for(let z=-10.18;z<=10.18;z+=.19){
       const half=rx*Math.sqrt(max(0,1-(z/rz)**2))-.16;
@@ -413,6 +417,7 @@ const Ridge=(()=>{
       const a=i/96*2*PI;
       if(gate(a)){last=null;continue}
       const x=cx+rx*cos(a),z=rz*sin(a);
+      if(overlaps(x,z,.35)){last=null;continue}
       box(boards,[x,deck+.56,z],.115,1.12,.115,0xa08a72,0,.008);
       box(iron,[x,deck+1.145,z],.145,.038,.145,0x4d463c);
       obstacles.push({x,z,r:.07});
@@ -436,7 +441,7 @@ const Ridge=(()=>{
     }
     // Small enamel trail marker on the eastern rail, clear of the skyline.
     {
-      const g=canvas(768,196),z=-1.68;
+      const g=canvas(768,196),z=plaza?plaza.z-1.9:-1.68,signX=plaza?plaza.x+5.34:-42.33;
       g.drawImage(grain,0,0,768,196);
       g.fillStyle='#123e34e0';g.fillRect(0,0,768,196);
       g.lineWidth=4;g.strokeStyle='#e3c78d';g.strokeRect(10,10,748,176);
@@ -450,9 +455,9 @@ const Ridge=(()=>{
       g.stroke();
       const m=tex(g.canvas);
       const marker=new T.Mesh(new T.PlaneGeometry(1.67,.425),new T.MeshLambertMaterial({map:m,emissiveMap:m,emissive:night?0xa1b4a6:0x92928a}));
-      marker.rotation.y=-PI/2;marker.position.set(-42.395,deck+1.2,z);scene.add(marker);
-      box(boards,[-42.33,deck+1.2,z],.118,.47,1.72,0x856947,0,.016);
-      for(const a of [-.52,.52])box(iron,[-42.25,deck+.99,z+a],.066,.44,.066,0x403d36);
+      marker.rotation.y=-PI/2;marker.position.set(signX-.065,deck+1.2,z);scene.add(marker);
+      box(boards,[signX,deck+1.2,z],.118,.47,1.72,0x856947,0,.016);
+      for(const a of [-.52,.52])box(iron,[signX+.08,deck+(plaza?.52:.99),z+a],.066,plaza?1.05:.44,.066,0x403d36);
     }
     if(!summitOnly){
     // Shelter on the mountain pass, with a pitched green roof, open timber

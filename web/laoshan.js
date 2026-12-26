@@ -332,7 +332,19 @@ const Laoshan=(()=>{
   const pondWater=19.1;
   const pondD=(x,z)=>hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz);
   const pondLoop=(x,z)=>abs(hypot((x-pond.x)/16,(z-pond.z)/11.5)-1)*13;
-  const pools=[[78,-394,43,34],[165,-668,29,39]];
+  // Old sea-level cutouts at 52 and 76 m made sheer pits after the DEM
+  // upgrade. Keep one perched pond beside the actual trail, and let the
+  // western ridge follow its natural contour.
+  const tiger={x:78,z:-383,rx:21,rz:19,water:55.2};
+  const pools=[tiger,pond].map(p=>[p.x,p.z,p.rx,p.rz]);
+  function tigerD(x,z){
+    const u=(x-tiger.x)/tiger.rx,v=(z-tiger.z)/tiger.rz;
+    return hypot(u,v)*(1+.064*sin(4*u+v)*cos(5*v));
+  }
+  const tigerBank=(x,z)=>abs(x-tiger.x)<32&&abs(z-tiger.z)<30&&tigerD(x,z)<1.28;
+  const waterAt=(x,z)=>tigerBank(x,z)?tiger.water:
+    abs(x-pond.x)<14&&abs(z-pond.z)<10&&pondD(x,z)<1.3?pondWater:0;
+  const moonD=(x,z)=>hypot(x+41,z+453);
   const lanes=[
     [[0,79],[0,-48],[27,-158],[26,-457],[15,-533],[35,-612],[87,-634],[107,-698]],
     [[27,-158],[132,-160],[266,-224],[372,-269],[470,-309],[520,-340]],
@@ -549,9 +561,21 @@ const Laoshan=(()=>{
     }
     // 姥山水库: the small reservoir west of the village (from the satellite).
     if(abs(x-pond.x)<20&&abs(z-pond.z)<16)y=mix(y,pondWater-1.05,fade((1.5-pondD(x,z))/.9));
-    for(const [u,v,w,d] of pools){
-      if(abs(x-u)<w*1.5&&abs(z-v)<d*1.5)
-        y=mix(y,-1.5,fade((1.32-hypot((x-u)/w,(z-v)/d))/.56));
+    if(abs(x-tiger.x)<56&&abs(z-tiger.z)<51){
+      const d=tigerD(x,z);
+      const shelf=tiger.water-1.05+1.62*fade((d-.7)/.46);
+      y=mix(shelf,y,fade((d-1.15)/1.19));
+    }
+    // Keep the approach at eave level from cutting through 月亮亭.
+    if(abs(x+41)<16&&abs(z+453)<16)y=mix(40.2,y,fade((moonD(x,z)-5)/11));
+    // Open the sheltered cove to the lake. The breakwater supplies its
+    // own board height. Grade a slip from the last dry bend to the cap.
+    if(x> -329&&x< -183&&z< -620&&z> -735){
+      const edge=-641+2.1*sin(.14*x)+.055*(x+280);
+      const cut=fade((edge+16-z)/21)*fade((x+329)/21)*fade((-183-x)/32)*fade((z+735)/38);
+      y=mix(y,-1.55,cut);
+      const slip=fade((7-abs(x+300))/4)*fade((z+641)/5)*fade((-623-z)/11);
+      y=mix(y,1.1,slip);
     }
     // The 1:1 DEM dips to 0.75 m right inside the landing apron, but the
     // planks are 1.1 m. Bring the first few metres of the village trail up
@@ -578,6 +602,7 @@ const Laoshan=(()=>{
   function walkable(x,z){
     if(board(x,z)||harbourSteps(x,z))return true;
     if(abs(x-pond.x)<20&&abs(z-pond.z)<16&&pondD(x,z)<1.03)return false;
+    if(abs(x-tiger.x)<25&&abs(z-tiger.z)<23&&tigerD(x,z)<1.04)return false;
     if(z>=205&&z<=214&&x>=-342&&x<=-48)return true;
     if(z>144)return z>coast(x)+.45&&z<=430&&x>-353&&x<300;
     const r=radius(x,z);
@@ -623,7 +648,7 @@ const Laoshan=(()=>{
     flats.push([x+7,.03,coast(x+7)-3.1]);
   }
   low.push([-246.6,1.21,-582.4]);
-  ducks.push([-251.5,0,-581.4],[-246.8,0,-577.6],[-254.4,0,-578.2],[78,0,-398],[89,0,-412],[165,0,-666]);
+  ducks.push([-251.5,0,-581.4],[-246.8,0,-577.6],[-254.4,0,-578.2],[78,tiger.water,-389],[89,tiger.water,-386],[-275,0,-655]);
   const branches=[[1.83,72,1.97],[-2.44,61,2.6],[2.02,48,1.96],[-2.2,33,2.5],
     [2.45,20,1.83],[-2.12,11,2.04],[2.5,-5,2.2],[-2.2,-21,2.4],[2.25,-34,2.15],
     [-2,-48,1.95],[2.4,-63,2.3],[-2,-74.2,2.32],
@@ -669,11 +694,11 @@ const Laoshan=(()=>{
   }
   for(let z=-755;z< -80;z+=25)if(abs(z-centre)>20)branches.push([3,z,2.3],[-4,z+7,2.6]);
   const villageLot=(x,z)=>(x<4&&x> -231&&z< -128&&z> -682)||(x< -250&&x> -430&&z< -78&&z> -310);
-  const trees=branches.filter(([x,z])=>!villageLot(x,z)&&!inPlot(x,z)&&!board(x,z)&&bed(x,z)>.55)
+  const trees=branches.filter(([x,z])=>!villageLot(x,z)&&!inPlot(x,z)&&!board(x,z)&&!tigerBank(x,z)&&bed(x,z)>.55)
     .map(([x,z,h])=>[x,bed(x,z)+h,z]);
   for(const line of lanes)for(const [x,z] of line)for(const k of [-7,7]){
     const y=bed(x+k,z+4);
-    if(y>1&&!inPlot(x+k,z+4)&&!templeCourt(x+k,z+4)&&hypot(x-towerX,z-centre)>22)
+    if(y>1&&!tigerBank(x+k,z+4)&&!inPlot(x+k,z+4)&&!templeCourt(x+k,z+4)&&hypot(x-towerX,z-centre)>22)
       trees.push([x+k,y+2.6,z+4]);
   }
   for(const [x,z] of [[towerX-22,-401],[towerX-18,-380],[towerX-13,-377],[towerX-10,-413]])
@@ -723,7 +748,7 @@ const Laoshan=(()=>{
       const site=group[i];
       if(site[2]>=82&&site[2]<=202&&site[0]<0&&site[0]> -11.5)site[0]-=6.9;
       const [x,,z]=site;
-      if(cape(x,worldZ(z))||board(x,z)||bed(x,z)>.01||z<144&&z>82&&abs(x)<5.9)group.splice(i,1);
+      if(cape(x,worldZ(z))||board(x,z)||bed(x,z)>waterAt(x,z)+.01||z<144&&z>82&&abs(x)<5.9)group.splice(i,1);
     }
   }
   const all=[...posts,...low,...trees];
@@ -1029,7 +1054,11 @@ const Laoshan=(()=>{
       sand*=.59+.96*grain+.4*grit.r;
       diffuseColor.rgb=mix(diffuseColor.rgb,sand*(.69+.39*vColor.b)*(1.-.73*lot.g),beach);
     `;
-    function terrain(x0,z0,nx,nz,dx,dz,bay=false){
+    const southBay=(x,z)=>z===-738&&(x===-420||x===-280);
+    const fineBank=(x,z)=>southBay(x,z)||
+      x===-280&&z===-258||x===-140&&z===-498||x===0&&(z===-378||z===-498);
+    function terrain(x0,z0,nx,nz,dx,dz){
+      const bay=southBay(x0,z0),fine=fineBank(x0,z0);
       const b={p:[],u:[],c:[],i:[]},stride=nx+1,roadUV=[];
       for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
         const x=x0+dx*i,z=z0+dz*j,idx=j*stride+i;
@@ -1042,7 +1071,7 @@ const Laoshan=(()=>{
         if(z0<144)roadUV.push((1-radius(x,z))*438-roadDepth(x,z));
         const p=path(x,z);
         // The finer quay grid must not reseed the cottages or the forest.
-        const extra=(bay||x0===-280&&z0===-258)&&(i%2||j%2);
+        const extra=fine&&(i%2||j%2);
         const wear=extra?.5+.5*cos(idx*41):random();
         let trail=max(fade((2.45-p-.19*wear)/1.36),fade((5.3-hypot(x-towerX,z-centre))/1.44));
         let meadow=fade((1.99-y)/1.35)*(1-trail);
@@ -1123,10 +1152,9 @@ const Laoshan=(()=>{
     // Shared grid edges avoid cracks. Retain 2 m samples along paths.
     for(let x=-560;x<840;x+=140)for(let z=-978;z<102;z+=120){
       if(radius(x+70,z+60)>1.34)continue;
-      const bay=z===-738&&(x===-420||x===-280);
-      const dense=bay||(z===-258&&x===-280)||(z===-858&&x>=-140&&x<=140)||(x===-280&&z===-618)||(x===-420&&z===-498)||(x===0&&z===-18)||
+      const dense=fineBank(x,z)||(z===-858&&x>=-140&&x<=140)||(x===-280&&z===-618)||(x===-420&&z===-498)||(x===0&&z===-18)||
         ((x===-420||x===-560)&&(z===-378||z===-258))||(x===-420&&z===-138)||(x===-280&&z===-138);
-      terrain(x,z,dense?70:35,dense?60:30,dense?2:4,dense?2:4,bay);
+      terrain(x,z,dense?70:35,dense?60:30,dense?2:4,dense?2:4);
     }
     // Include the eastern headland beyond the pier.
     terrain(0,102,105,10,4,4);
@@ -1841,6 +1869,10 @@ const Laoshan=(()=>{
       cottages.push([x,z]);
       const y=bed(x,z),yaw=.45*sin(.036*z)+.24*cos(row*.49)+.13*random(),c=cos(yaw),s=sin(yaw);
       const pick=Math.floor(random()*roofColors.length);
+      // The old scatter also put houses on near-vertical walls above
+      // the southern harbour. Keep plots that need at most one storey
+      // of retaining wall, without changing the random layout.
+      if([-1,1].some(i=>[-1,1].some(j=>abs(bed(x+i*c*w/2+j*s*d/2,z-i*s*w/2+j*c*d/2)-y)>3.25)))continue;
       if(quayDist(x,z)<9.1||streetDist(x,z)<17||x< -107&&z< -543&&z> -612||
         z< -544&&x< -42&&(radius(x,z)>.89||abs(bed(x-6,z)-bed(x+6,z))>2.1)||
         hypot(x+41,z+453)<14)continue;
@@ -1885,7 +1917,19 @@ const Laoshan=(()=>{
         box(stones,x+c*.42+d*.5*st,y-.19,z-st*.42+d*.5*c,w*.6,.32,1.1,0xbfb49f,yaw,1.42);
       }
     }
+    // A fixed skirt cannot reach the downhill corners of a rotated
+    // building. Sample its perimeter against the same terrain as the road.
+    function footing(x,y,z,w,d,yaw){
+      const c=cos(yaw),s=sin(yaw);
+      let base=y;
+      for(const a of [-.5,0,.5])for(const b of [-.5,0,.5])
+        base=min(base,bed(x+c*a*w+s*b*d,z-s*a*w+c*b*d));
+      if(y-base<.45)return;
+      const height=y-base+1.15;
+      box(stones,x,y-.22-height/2,z,w+.05,height,d+.05,0x928976,yaw,1.44);
+    }
     function cottage(x,y,z,w,d,h,yaw,roofTint,enamel,variant,lit,laundry){
+      footing(x,y,z,w,d,yaw);
       const c=cos(yaw),s=sin(yaw),metal=enamel!==null;
       // Build up to the underside of both eaves, including the gable
       // ends that used to leave a strip of sky between roof and wall.
@@ -1988,6 +2032,7 @@ const Laoshan=(()=>{
       for(const [i,v] of [-44,-33,-22,-11,1,12,23].entries()){
         const h=3.45+(i%3)*.23,y=grade(-6,v),turn=yaw-PI/2;
         const house=(b,u,t,l,w,d,tint,tilt=0)=>box(b,X(u,v),y+t,Z(u,v),l,w,d,tint,turn,1,tilt);
+        footing(X(-8.1,v),y,Z(-8.1,v),10.1,7.4,turn);
         house(plaster,-8.1,h*.5-1.03,10.1,h+2.06,7.4,0xe8e7dc);
         house(trim,-8.1,-.04,10.18,1.24,7.48,0x565451);
         put(villageWalls,wallPanels[i%3===2?4:0],X(-4.33,v),y+h*.5,Z(-4.33,v),10.05,h,1,0xffffff,turn);
@@ -2117,6 +2162,7 @@ const Laoshan=(()=>{
           box(m,...pos(a,b,d),w,t,l,tint,turn,1,tilt);
         // Whitewashed end walls and a darker, brick-height plinth.
         const mid=step+depth/2;
+        footing(...pos(mid,0,0),span,depth,turn);
         block(plaster,mid,h/2-.35,0,span,h+.7,depth,0xe4e1d9);
         block(trim,mid,.12,0,span+.04,1.24,depth+.08,0x65635f);
         put(villageWalls,panel,...pos(step-.052,(h+(shop?.54:.03))*.5,0),span,h-(shop?.54:.03),1,
@@ -2820,7 +2866,7 @@ const Laoshan=(()=>{
       if(board(x,z)||path(x,z)<r+1.23||hypot(x-towerX,z-centre)<5.3)return false;
       if(z<144){
         if(hypot(x-towerX,z-centre)<18||bed(x,z)<.6||inPlot(x,z)||villageLot(x,z)||radius(x,z)>.962||z>61&&abs(x)<3)return false;
-        if(templeCourt(x,z)||pondD(x,z)<1.34)return false;
+        if(templeCourt(x,z)||pondD(x,z)<1.34||tigerBank(x,z)||moonD(x,z)<5||abs(x-tiger.x)<5&&z>tiger.z&&z< -346)return false;
       }else{
         if(z<coast(x)+1.24||x> -86&&x< -36&&z<226)return false;
         if(zhongCourt(x,z)||(x>-180&&x<-160&&z>=254&&z<270)||ridgeCourt(x,z)||
@@ -2883,7 +2929,7 @@ const Laoshan=(()=>{
       if(abs(x)<1.58||path(x,z)<1.06)continue;
       if(board(x,z)||templeCourt(x,z)||zhongCourt(x,z)||ridgeCourt(x,z)||pondD(x,z)<1.34||hypot(x+207,z-216.1)<5)continue;
       const y=bed(x,z);
-      if(y<-.26)continue;
+      if(y<-.26||tigerBank(x,z))continue;
       const wet=y<.68,h=wet?.64+.75*random():.17+.53*random();
       const tint=wet?0xd4b267:0x849344;
       for(let k=0;k<3;k++)put(grass,blade,x+.09*random(),y-.084,z+.05*random(),.038+h*.08,h*(.57+.64*random()),h*.86,tint,random()*6.28,.62+.89*random());
@@ -2898,15 +2944,17 @@ const Laoshan=(()=>{
         put(grass,blade,x+random()*.16,y-.2,z+.11*random(),.061,h*(.79+.42*random()),.51,0xbdad5c,random()*PI*2,.55+random()*.81);
       if(i%3===0)put(grass,bud,x,y+h-.15,z,.145,.49,.132,0xe4b968);
     }
-    // 南塘的芦苇与香蒲贴着塘岸长，给翠鸟和白鹭留出开阔的水面。
+    // Follow the elevated reservoir shoreline without reseeding the village.
+    const reedSeed=seed;
     for(let i=0;i<(mobile?170:260);i++){
       const a=random()*6.283,k=.84+random()*.3,sx=pond.x+cos(a)*10*k,sz=pond.z+sin(a)*6.5*k,sy=bed(sx,sz);
-      if(sy>.72||sy<-.5)continue;
+      if(sy>pondWater+.72||sy<pondWater-.5)continue;
       const h=.6+random()*1.35;
       for(let j=0;j<5;j++)
         put(grass,blade,sx+random()*.16,sy-.14,sz+.11*random(),.061,h*(.79+.42*random()),.51,i%3?0x9a9c5c:0xbdad5c,random()*PI*2,.55+random()*.81);
       if(i%3===0)put(grass,bud,sx,sy+h-.15,sz,.145,.49,.132,0xe4b968);
     }
+    seed=reedSeed;
     // ── 湖中生态：鱼群、睡莲与捕鱼的翠鸟、白鹭 ─────────────────────────
     const lakeLife=(()=>{
       const W=0;
@@ -2916,16 +2964,16 @@ const Laoshan=(()=>{
       // [cx, cz, count, spread, palette, minSize, maxSize, flatZ]
       const schools=[
         [pond.x,pond.z,10,4.6,['#e88122','#f0c14b','#b74a19'],.22,.36,.55],
-        [78,-390,12,5.6,['#e88122','#f0c14b','#d97c2d'],.26,.44,1],
+        [tiger.x,tiger.z+6,12,5.6,['#e88122','#f0c14b','#d97c2d'],.26,.44,1],
         [86,199,12,6,['#c9d5d2','#8ea3a3','#e88122'],.24,.4,1],
         [-166,-232,12,5.5,['#e88122','#f0c14b','#b74a19'],.26,.44,.55],
         [-359,184,11,6,['#e88122','#f0c14b','#5e7777'],.24,.4,1],
         [3,185,10,5.2,['#c9d5d2','#8ea3a3','#e88122'],.23,.4,1]
       ];
       for(const s of schools)s[1]=worldZ(s[1]);
-      const pondZ=worldZ(pond.z);
+      const pondZ=worldZ(pond.z),tigerZ=worldZ(tiger.z);
       for(const [cx,cz,n,spread,palette,s0,s1,fz] of schools){
-        const line=hypot(cx-pond.x,cz-pondZ)<14?pondWater:undefined;
+        const line=Laoshan.waterAt(cx,cz)||undefined;
         for(let i=0;i<n;i++){
           const a=fr()*6.283,r=1.1+fr()*spread;
           fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
@@ -2937,8 +2985,8 @@ const Laoshan=(()=>{
       // 睡莲：南塘水面为主，芦湾和岛北的浅水湾各有一小片。
       const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
       const pads=[];
-      for(const [cx,cz,rx,rz,count] of [[pond.x,pond.z,8.2,5.1,34],[88,200,7,5,12],[78,-392,6,4,10],[pond.x-3,pond.z+2,5.5,3.6,8]]){
-        const level=hypot(cx-pond.x,cz-pond.z)<20?pondWater:W;
+      for(const [cx,cz,rx,rz,count] of [[pond.x,pond.z,8.2,5.1,34],[88,200,7,5,12],[64,-379,4,6,18],[91,-375,3,4,16],[pond.x-3,pond.z+2,5.5,3.6,8]]){
+        const level=waterAt(cx,cz);
         for(let i=0;i<count;i++){
           const a=fr()*6.283,k=.22+fr()*.68;
           pads.push({x:cx+cos(a)*rx*k,y:level+.014,z:worldZ(cz+sin(a)*rz*k),s:.24+fr()*.42,rot:fr()*6.283,
@@ -2961,6 +3009,49 @@ const Laoshan=(()=>{
       pondSurface.geometry.rotateX(-PI/2);pondSurface.name='姥山水库 · 水面';
       pondSurface.position.set(pond.x,pondWater+.008,pondZ);
       pondSurface.scale.set(9.95,1,6.45);scene.add(pondSurface);
+      // A short broken highlight with cross ripples, no second scene
+      // render or reflection target. Freeze it with the reduced-motion clock.
+      const rippleTime={value:0};
+      const pondFinish=shader=>{
+        shader.uniforms.pondTime=rippleTime;
+        shader.vertexShader='varying vec2 pondUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\npondUV=position.xz;');
+        shader.fragmentShader='uniform float pondTime; varying vec2 pondUV;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+          float u=pondUV.x,v=pondUV.y;
+          float breeze=sin(19.*u+6.*v+pondTime*.84)+.6*sin(9.*u-11.*v);
+          float wave=sin(148.*v+4.*breeze+pondTime*1.75)*sin(95.*v+34.*u-pondTime*.83);
+          float glitter=smoothstep(.59,1.,wave)*(.64+.36*breeze);
+          outgoingLight+=vec3(.084,.11,.10)*(glitter+.084*wave);
+          #include <opaque_fragment>
+        `);
+      };
+      pondSurface.material.onBeforeCompile=pondFinish;
+      // Let the cut bank clip the water, including the two lobes of
+      // the inlet. Vertex colours deepen towards the open centre.
+      const disc=new T.CircleGeometry(1,64);
+      disc.rotateX(-PI/2);
+      const colours=[.025,.116,.145];
+      for(let i=1;i<disc.attributes.position.count;i++)colours.push(.137,.304,.247);
+      disc.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+      const pool=new T.Mesh(disc,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.88}));
+      pool.material.onBeforeCompile=pondFinish;
+      pool.name='老虎塘 · 山塘水面';pool.position.set(tiger.x,tiger.water,tigerZ);
+      pool.scale.set(tiger.rx*1.13,1,tiger.rz*1.13);scene.add(pool);
+      // Small irregular banks of sedges, warm stones and cattails. Keep
+      // the middle of the approach open and reuse the terrain batches.
+      for(let i=0;i<156;i++){
+        const a=i*2.399,dx=tiger.rx*cos(a),dz=tiger.rz*sin(a);
+        if(dz>0&&abs(dx)<6||sin(7*a)<-.62)continue;
+        const r=(.974+.128*fr())/tigerD(tiger.x+dx,tiger.z+dz);
+        const x=tiger.x+dx*r,z=tiger.z+dz*r,y=bed(x,z)-.2,h=.63+.6*fr();
+        if(i%4===0)put(stones,stone,x,y,z,1.4,.8,1.1,0xb5ac91,a,1.4);
+        else for(let j=0;j<6;j++)
+          put(grass,blade,x+.23*fr(),y,z+.18*fr(),.12,h*(.65+.45*fr()),.52,j%2?0x9ea651:0x667f43,j*2.4+a);
+        if(i%5===0){
+          put(grass,cyl,x,y+h*.5,z,.021,h,.021,0x888345);
+          put(grass,cyl,x,y+h,z,.048,.26,.048,0x794024);
+        }
+      }
       // 翠鸟停在塘中旧木桩上，俯冲到水面叼鱼；白鹭在浅水里低头啄鱼。
       const postMat=new T.MeshLambertMaterial({color:0x6f5a44});
       const postX=pond.x-2,postZ=worldZ(pond.z+2),postTop=pondWater+1.76;
@@ -2979,7 +3070,11 @@ const Laoshan=(()=>{
       const pondFeeding={line:pondWater,posts:[[postX,postTop+.045,postZ],...pondPosts],
         shoals:[[pond.x-4,pondWater-.025,worldZ(pond.z+2)],[pond.x+4,pondWater-.025,worldZ(pond.z-1)]],
         wet:(x,z)=>Laoshan.pondD(x,z)<1.02&&Laoshan.floor(x,z)<pondWater+.05};
-      return {update:school.update,feeding,basins:[{feeding:pondFeeding,fish}],fish,fishMesh,pads,padMesh,schools};
+      const stake=[tiger.x-2,tiger.water+1.24,tigerZ+8];
+      put(stems,cyl,stake[0],stake[1]-1.32,tiger.z+8,.106,2.64,.106,0x796349);
+      const tigerFeeding={line:tiger.water,posts:[stake],shoals:[[83,tiger.water-.025,tigerZ+7]],
+        wet:(x,z)=>tigerD(x,z+gap)<.94&&Laoshan.bed(x,z)<tiger.water-.04};
+      return {update(t,camera){rippleTime.value=t;school.update(t,camera)},feeding,basins:[{feeding:pondFeeding,fish},{feeding:tigerFeeding,fish}],fish,fishMesh,pads,padMesh,schools};
     })();
     for(let j=0;j<86;j++){
       const x=hotel.x+(random()-.5)*165,z=hotel.z+random()*52+12;
@@ -4315,5 +4410,7 @@ const Laoshan=(()=>{
     path:surface(path,Infinity,()=>0),radius:(x,z)=>radius(x,z+gap),
     islandPoint:(a,d)=>{const [x,z]=islandPoint(a,d);return [x,z-gap]},
     spots:(...args)=>coordinates.get(spots(...args)),perches:()=>coordinates.get(all),
+    waterAt:surface(waterAt,0,()=>0),
+    tiger:{...tiger,z:worldZ(tiger.z)},
     pond:{...pond,z:worldZ(pond.z),water:pondWater},pondD:(x,z)=>pondD(x,z+gap)};
 })();

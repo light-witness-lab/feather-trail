@@ -357,7 +357,29 @@ require('./feeding-habitat.cjs').verify(life);
 assert.ok(life.schools.length>=5,'new bays have no fish schools');
 assert.ok(life.schools.some(([cx,cz])=>Math.hypot(cx+161,cz-Z(-234))<1),'no fish school in 姥山水库');
 assert.ok(life.fish.some(f=>Math.hypot(f.cx+161,f.cz-Z(-234))<1),'no fish in 姥山水库');
-for(const [cx,cz] of life.schools)assert.ok(Laoshan.bed(cx,cz)<(Math.hypot(cx+161,cz-Z(-234))<14?Laoshan.pond.water:0),'fish school on dry land at '+cx+','+cz);
+for(const [cx,cz] of life.schools){
+  const lake=[Laoshan.pond,Laoshan.tiger].find(p=>Math.hypot(cx-p.x,cz-p.z)<14);
+  assert.ok(Laoshan.bed(cx,cz)<(lake?.water??0),'fish school on dry land at '+cx+','+cz);
+  for(const f of life.fish.filter(f=>f.cx===cx&&f.cz===cz))
+    assert.equal(f.line??0,lake?.water??0,'fish at wrong elevation');
+}
+{
+  const {x,z,water}=Laoshan.tiger;
+  assert.ok(!Laoshan.walkable(x,z)&&Math.abs(Laoshan.bed(x,z)-water+1.05)<.02);
+  assert.equal(life.basins[1].feeding.line,water);
+  assert.ok(Laoshan.bed(165,Z(-668))>65,'phantom crater on the ridge');
+  for(const [x,z] of [[-292,-657],[-287,-660],[-269,-666],[-264,-664],[-260,-664],[-244,-663]])
+    assert.ok(Laoshan.bed(x,Z(z))<-.5,'buried south harbour boat '+[x,z]);
+  for(const [x,z] of Laoshan.southArm)
+    assert.ok(Laoshan.bed(x,Z(z))<=1.1,'terrain covers breakwater');
+  for(const [x,z,end] of [[78,-348,-361],[-41,-461,-453],[-300,-626,-636]]){
+    const step=Math.sign(end-z)*.2;
+    for(let v=z;Math.abs(end-v)>.1;v+=step){
+      assert.ok(land.openGround(x,Z(v),.24),'blocked approach '+[x,v]);
+      assert.ok(Math.abs(Laoshan.floor(x,Z(v))-Laoshan.floor(x,Z(v+step)))<.22,'cliff '+[x,v]);
+    }
+  }
+}
 assert.equal(life.feeding.line,0);
 assert.ok(life.feeding.posts.length&&life.feeding.posts.every(p=>p[1]>life.feeding.line));
 assert.equal(life.basins?.[0]?.feeding?.line,Laoshan.pond.water,'姥山水库 fishing basin level');
