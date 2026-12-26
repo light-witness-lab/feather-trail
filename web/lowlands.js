@@ -324,6 +324,12 @@ const Lowlands=(()=>{
       if(ry?.isQuaternion)obj.quaternion.copy(ry);
       else obj.rotation.set(rx,ry,rz,'YXZ');
       obj.updateMatrix();
+      // Fit a diamond cross section under both roof slopes. The lower
+      // half sits inside the wall, so this shares the ordinary box batch.
+      if(kind==='gable'){
+        kind='beam';
+        obj.matrix.set(w,0,0,x, 0,h/2,-h/2,y+base, 0,d/2,d/2,z, 0,0,0,1);
+      }
       // Offset the two Z ends of a unit box by ±dx/2 for joined road bends.
       if(dx)obj.matrix.elements[8]+=dx;
       (batches[kind]??=[]).push([obj.matrix.clone(),new T.Color(c)]);
@@ -455,9 +461,22 @@ const Lowlands=(()=>{
       }
       const r=.023*h+.037;
       // Use crossed seasonal crowns for the extended riparian belts.
+      if(grove==='woods'||grove==='orchard'){
+        const orchard=grove==='orchard',w=h*(orchard?1.01:.94);
+        box(x,h*.23,z,r*1.5,h*.91,r*1.5,0x5a4029);
+        obstacles.push({x,z,r,crown:w});
+        // Three intersecting crowns, including a high-angle card visible
+        // from the pagoda and hill. No per-frame billboard rotations.
+        for(let k=0;k<3;k++){
+          const a=x+k*2.09;
+          add('spray',x+w*.086*cos(a),h*(k===2?.83:.64),z+w*.086*sin(a),
+            w,w*(orchard?.81:.96),1,tint,a,k===2?-1.02:k?.38:-.24);
+        }
+        return;
+      }
       if(grove){
         box(x,h*.31,z,r*1.6,h*.65,r*1.6,0x5a3927);
-        obstacles.push({x,z,r});
+        obstacles.push({x,z,r,crown:h*.73});
         for(let j=0;j<3;j++){
           const a=x+2.1*j;
           crowns.push([new V(x+cos(a)*h*.14,base+h*(j?.66:.86),z+sin(a)*h*.14),tint,h*.69,a]);
@@ -475,7 +494,7 @@ const Lowlands=(()=>{
       }
     }
     const color=x=>lake?(x<-20?0xe6571b:x>32?0xf39725:0xffcc2e):0x9eaa43;
-    if(id===7)Heng.furnish({box,add,post,lodge,tree,shelter,sign,obstacles,rand,random,level:y=>base=y});
+    if(id===7)Heng.furnish({box,add,season,post,lodge,tree,shelter,sign,obstacles,rand,random,level:y=>base=y});
     else if(lake){
       for(const [x,y,z] of Trail.lakeBranches){
         const s=x>0?1:-1;
@@ -744,14 +763,20 @@ const Lowlands=(()=>{
       // At the canal bridge entire trees are seen in silhouette. Batch
       // their leaves like the trunks and let the same frustum cull both.
       const canopy=id===7&&kind==='spray';
-      // Centre the dam cells on the intake district. This separates the
-      // long S330 span and the bank groves from the detailed town meshes.
-      const span=id===7?(kind==='beam'?160:125):kind==='beam'?92:46;
-      const ox=id===7&&kind==='beam'?10:0,oz=id===7?(kind==='beam'?40:20):0;
+      // The busy intake only needs small cells. In the outer valley group
+      // widely spaced trunks and houses together. Bin the railings around
+      // the lakeside path separately from beams around the spillway.
+      const span=canopy?125:kind==='beam'?92:46;
       for(const item of list){
         const m=item[0].elements;
-        const k=solid||canopy?Math.round((m[12]-ox)/span)+65536*Math.round((m[14]-oz)/span):
-          Math.floor(m[12]/32)+65536*Math.floor(m[14]/32);
+        let k;
+        if(id===7&&solid){
+          const beam=kind==='beam',x=m[12]-(beam?40:0),z=m[14]-(beam?20:60);
+          const core=abs(x)<120&&abs(z)<120,size=core?80:beam?175:190;
+          k=Math.round(x/size)+65536*Math.round(z/size)+(core?0:1e7);
+        }else if(solid||canopy){
+          k=Math.round(m[12]/span)+65536*Math.round((m[14]-(canopy?20:0))/span);
+        }else k=Math.floor(m[12]/32)+65536*Math.floor(m[14]/32);
         if(!groups.has(k))groups.set(k,[]);
         groups.get(k).push(item);
       }

@@ -35,13 +35,22 @@ function checkGround(scene,land,id){
   return patches;
 }
 
-for(const [id,instances,obstacles] of [[7,15081,3618],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
+for(const [id,instances,obstacles] of [[7,18412,6557],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);
   const ground=id===3?[]:checkGround(scene,land,id);
   const mat=land.occluders.find(o=>o.isInstancedMesh&&o.geometry.parameters?.radiusTop===.82).material;
   const solids=land.occluders.filter(o=>o.isInstancedMesh&&o.material===mat);
+  let coverDisposed=false;
+  if(id===7){
+    const shader={uniforms:{},fragmentShader:'#include <map_fragment>'};
+    ground[0].material.onBeforeCompile(shader);
+    const cover=shader.uniforms.valleyCover.value;
+    assert.equal(cover.image.width,1024);
+    assert.equal(cover.image.height,1024);
+    cover.addEventListener('dispose',()=>{coverDisposed=true});
+  }
   assert.equal(land.obstacles.length,obstacles);
   assert.equal(solids.reduce((n,o)=>n+o.count,0),instances);
   const matrix=new T.Matrix4(),box=new T.Box3();
@@ -93,4 +102,5 @@ for(const [id,instances,obstacles] of [[7,15081,3618],[2,5549,707],[3,2650+Trail
   }
   console.log('PASS lowland',id,{views:stats.length,full,averageTriangles:average(1),averageCells:average(0)});
   land.dispose();
+  if(id===7)assert.ok(coverDisposed,'release the farm texture on change of map');
 }
