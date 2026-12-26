@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['游客可参与匿名鸟种统计。游戏设置里可以关闭上报。','手机举镜更快。手动按住快门可持续连拍，取景器显示剩余缓存和待写入张数。','横排头重建淠河桥和跨渠桥，沿北侧堤路可骑到西岸。'];
+  const notes=['横排头沿渠有了捕鱼的翠鸟，林间也能遇见停栖的小鸟。','东岸公路和步道重新铺设，村落、沙洲和水面倒影更丰富。','导航图可放大到 10 倍，19 个站点更好选。修复坝头偶尔悬空的问题。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
