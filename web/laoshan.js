@@ -295,9 +295,19 @@ const Laoshan=(()=>{
     const ease=t<.12?t*t/.24:t>.88?.88-(1-t)**2/.24:t-.06;
     return mix(court.top,court.base,ease/.88);
   }
+  // Driven from the same section as the visible steps. Smooth the camera
+  // between tread centres, keeping the intermediate landing level.
+  const lobby={back:26,run:5.5,landing:2,steps:12,half:4};
+  const lowerEnd=lobby.back+lobby.run,upperStart=lowerEnd+lobby.landing;
+  const lobbyTop=upperStart+lobby.run;
+  function stairHeight(d){
+    const run=start=>max(0,min(1,(d-start)/lobby.run));
+    return mix(hotelBase,court.top,(run(lobby.back)+run(upperStart))/2);
+  }
   function hotelFloor(x,z){
     const [r,d]=courtPlan(x,z),a=abs(r),u=a-court.half,v=court.bend-d;
-    if(u<=0&&d>=45&&d<=56.35)return court.top;
+    if(u<=0&&d>=lobby.back&&d<=56.35)
+      return a<lobby.half&&d<lobbyTop?stairHeight(d):court.top;
     if(u>=0&&v>=0&&abs(hypot(u,v)-court.radius)<=court.width)
       return laneHeight(Math.atan2(u,v)*2/PI);
     if(a<=(d<71?33.3:42)&&d>=55&&d<=courtRim(r))return court.base;
@@ -305,8 +315,7 @@ const Laoshan=(()=>{
   }
   // [first bay, count, offset, depth, floors, stair end] in local metres.
   // OSM relation 20586674. Fit the six-metre guest bays around its three
-  // inner rings. The entrance portico has its own axis, as on the aerial.
-  const wingYaw=hotelYaw+.20,wc=cos(wingYaw),ws=sin(wingYaw);
+  // inner rings. The lake wing, entry and drive use one common frame.
   const guestWings=[
     [-53,15,-14,23,5,-1],
     [-89,6,-2,47,4,-1],
@@ -316,10 +325,9 @@ const Laoshan=(()=>{
     [-19,10,49,13,3,-1],
     [8,5,-32.75,14.5,4,1]
   ];
-  const wingPlan=(x,z)=>[(x-hotel.x)*wc-(z-hotel.z)*ws,(x-hotel.x)*ws+(z-hotel.z)*wc];
   function foundationDistance(x,z){
-    const [u,v]=wingPlan(x,z);
-    let closest=Infinity;
+    const [u,distance]=hotelPlan(x,z),v=-distance;
+    let closest=max(abs(u-court.axis)-court.half,abs(distance-41)-16);
     for(const [start,n,offset,d] of guestWings)
       closest=min(closest,max(abs(u-start-n*3)-n*3,abs(v-offset)-d/2));
     return closest;
@@ -591,9 +599,8 @@ const Laoshan=(()=>{
     y=mix(y,towerY,fade((32-hypot(x-towerX,z-centre))/17));
     // The abandoned hotel keeps its own shelf and drive court above the cove.
     const [hotelR,hotelD]=hotelPlan(x,z);
-    const [wu,wv]=wingPlan(x,z);
     const plot=min(max(abs(hotelR)/(hotel.w/2),abs(hotelD)/(hotel.d/2)),terrace(x,z)*.82,
-      max(abs(wu-12)/112,abs(wv)/64));
+      max(abs(hotelR-12)/112,abs(hotelD)/64));
     y=mix(y,hotelBase,fade((1.21-plot)/.28)*fade((1-r0)*23));
     if(abs(x-hotel.x)<100&&abs(z-hotel.z)<105){
       const [across,d]=courtPlan(x,z);
@@ -2361,17 +2368,8 @@ const Laoshan=(()=>{
       // and shift the absolute podium/entrance heights by the same 5.5 m
       // (they were all still on the old 14 m datum and hung in the air).
       const ground=hotelBase,storey=3.6;
-      // Build the guest blocks, gallery and overgrown light wells in their
-      // surveyed frame. All collision posts use the same transform.
+      // Keep gallery, column collisions and the entrance on the same grid.
       {
-        const site=(u,v)=>[x+u*wc+v*ws,z-u*ws+v*wc];
-        const slab=(u,y,v,w,h,d,tint=0xbbb8ac,turn=0,pitch=0)=>{
-          const [a,b]=site(u,v);
-          box(concrete,a,y,b,w,h,d,tint,wingYaw+turn,1,pitch);
-        };
-        function block(u,v,r){
-          const [x,z]=site(u,v);obstacles.push({x,z,r});
-        }
         function wing(start,n,v,depth,levels,core){
           const w=n*6,mid=start+w/2,roofY=ground+levels*storey;
           const edge=depth/2-.52;
@@ -2383,12 +2381,30 @@ const Laoshan=(()=>{
             const face=v+side*edge;
             for(let k=0;k<=n;k++){
               const u=start+6*k;
-              slab(u,ground+storey*levels/2,face,.62,levels*storey,.72);
-              block(u,face,.45);
+              // Span the lobby exit and the opening onto the first court.
+              // Carry the upper pier on a lintel, clear of the walking line.
+              const portal=v===-14&&abs(u-court.axis)<lobby.half;
+              const first=portal?1:0;
+              slab(u,ground+storey*(levels+first)/2,face,.62,(levels-first)*storey,.72);
+              if(portal)slab(u,ground+storey-.39,face,12.6,.49,.86,0x797367);
+              else block(u,face,.45);
               if(k===n)break;
               for(let j=1;j<levels;j++){
                 const y=ground+j*storey;
                 const open=pick();
+                if(v===-14&&side<0&&abs(u+3-court.axis)<court.half&&j<=3){
+                  // Missing window units facing the atrium. A low course of
+                  // uneven infill, snapped mullions and rust drips survive.
+                  slab(u+3,y+.37,face,5.4,.44,.38,0x867668);
+                  for(let k=0;k<6;k++){
+                    const h=.19*(1+Math.floor(6*pick()**2));
+                    slab(u+.77+.89*k,y+.59+h/2,face,.868,h,.29,k%3?0x935a40:0x784938);
+                  }
+                  slab(u+2,y+2.77,face-.24,.084,1.1,.11,0x51453c,0,.3);
+                  if(open>.42)slab(u+4,y+1.77,face-.25,.096,3.31,.09,0x5d5346);
+                  slab(u+1,y+2.35,face-.28,1.87,.11,.09,0x695f4f);
+                  continue;
+                }
                 if(levels===5&&side<0&&(v===-16||v===-14)&&open>.17){
                   // Recessed blue glazing interrupted by empty bays.
                   slab(u+3,y+1.75,face-.39,5.36,3.17,.09,open>.61?0x365768:0x203544);
@@ -2669,12 +2685,123 @@ const Laoshan=(()=>{
         face(0,57.32,y,34.12,.24,.14,y>11?0xd3cbbb:0x9d9487);
       for(let j=-8;j<=8;j++)face(j*1.95,57.26,9.65,.035,.04,1.4,0x958a79);
       face(0,50.5,top-.13,34,8.72,.26,0xaaa494);
-      face(0,44.66,17.86,34,.58,11.28,0x726459);
-      for(let i=-2;i<=2;i++){
-        face(i*5.9,45,14.7,5.43,.18,4.74,0x283032);
-        face(i*5.9,45.1,14.7,.13,.1,4.76,0xc0a879);
+      // The covered drive runs across the front of the abandoned hall.
+      // No glazing across the centre bay. The rear flight reaches the
+      // open ground storey just before the first guest-room floor slab.
+      barrier(here(-half,56.35,0),here(half,56.35,0),.68);
+      const jamb=4.1,lintel=16.85,roof=22.6;
+      face(0,44.61,(roof+lintel)/2,34,.74,roof-lintel,0x746955);
+      face(0,45,lintel,8.9,.46,.33,0xb4a58b);
+      face(0,42.6,top-.19,34,7.2,.38,0x8f8a7d);
+      const stair=lobby.half;
+      for(const side of [-1,1]){
+        const centre=side*(half+stair)/2;
+        face(centre,44.6,(lintel+top)/2,half-jamb,.68,lintel-top,0x8e7e67);
+        barrier(here(side*jamb,44.6,0),here(side*half,44.6,0),.48);
+        for(const r of [4.36,10,15.3]){
+          face(side*r,45,14.6,.58,.54,4.62,0xcaaf85);
+          if(r>5)face(side*(r-2.64),44.98,14.75,4.42,.12,3.53,0x373938);
+        }
+        // Raised side galleries overlook the stairs. Broken brick infill,
+        // unglazed openings and a high transom leave the ruin open to light.
+        face(centre,32.5,(ground+top)/2,half-stair,13,top-ground,0x837967);
+        barrier(here(side*stair,26,0),here(side*half,26,0),.48);
+        barrier(here(side*stair,26,0),here(side*stair,39,0),.32);
+        barrier(here(side*16.76,26,0),here(side*16.76,44.65,0),.45);
+        face(side*16.76,35,(roof+17)/2,.48,19,roof-17,0xafa38d);
+        face(side*16.76,35,top+.42,.48,19,.84,0x877260);
+        for(const d of [26,30.6,35.2,39.8,44.4]){
+          face(side*16.7,d,14.65,.6,.64,4.85,0xb6aa92);
+          if(d<44)face(side*stair,min(d,lobbyTop),top+.47,.3,.33,.94,0x978770);
+          if(d>40)continue;
+          face(side*16.73,d+2.3,16.8,.56,4.1,.3,0x726353);
+          if((d===26)===(side<0))face(side*16.64,d+1.7,top+1.52,.32,2.85,1.53,0x905f47);
+        }
+        // Rusted curtain rails and remnants of shuttering on the flanks.
+        for(const d of [28,33,37.4]){
+          const r=side*3.986,y=stairHeight(d);
+          if(top-y<.7)continue;
+          for(let i=0;i<12;i++){
+            const h=(top-y-.2)*(.16+.83*pick());
+            face(r,d+pick()*2,top-h/2,.034,.046+pick()*.18,h,i%3?0x746250:0x604c38);
+          }
+        }
+        for(const h of [.42,.91])
+          bar(trim,here(side*stair,26,top+h),here(side*stair,39,top+h),.047,0x764e39);
+        for(const d of [28.5,37.6]){
+          const r=side*7;
+          face(r,d,17.42,.82,.87,10.32,0x9e927d);
+          face(r,d,top+.56,1.06,1.12,1.12,0x625d50);
+          block(axis+r,-d,.7);
+        }
+        // A daylight slot with the remains of a steel skylight.
+        face(side*11,35,roof,12,19.4,.44,0x9a978b);
+        for(const r of [5.12,16.86])face(side*r,35,roof+.49,.25,19.3,.61,0x968a77);
+        for(const r of [5,7,16.6])face(side*r,35,roof-.49,.52,19.1,.61,0x716857);
+        for(const d of [26.8,31,35.2,39.4,43.6]){
+          face(side*10.92,d,roof+.236,11.3,.084,.035,0x6e6a61);
+          face(side*11,d,roof-.46,11.78,.42,.62,0x7a7569);
+        }
       }
-      for(const d of [44.5,56.35])barrier(here(-half,d,0),here(half,d,0),.68);
+      for(const d of [27.75,42.25])face(0,d,roof,10,5,.44,0x958e81);
+      for(let i=0;i<6;i++){
+        const d=30.3+i*1.88;
+        bar(trim,here(-5,d,roof),here(5,d,roof),.094,0x674838);
+        if(i%2)bar(trim,here(4.81,d,roof),here(4.33,d+.38,roof-1.8),.033,0x5b3729);
+      }
+      const tread=lobby.run/lobby.steps;
+      for(const start of [lobby.back,upperStart])for(let i=0;i<lobby.steps;i++){
+        const d=start+(i+.5)*tread,y=stairHeight(d);
+        face(0,d,y-.13,2*stair,tread,.26,i%4?0x9c998f:0x918d83);
+        face(0,d-tread*.5+.04,y-.019,2*stair,.08,.043,0xc3bba6);
+      }
+      face(0,lowerEnd+1,stairHeight(lowerEnd)-.18,8,lobby.landing,.36,0x837e71);
+      face(0,25.65,ground-.15,8,.7,.31,0x918a7b);
+      // Windblown fragments collect against the side walls rather than
+      // filling the walking lane. Branching fissures run across the slab.
+      for(const [r,d,y] of [[-2,44,top],[.4,42,top],[2.9,41.7,top],[-3.7,33.28,stairHeight(32.5)],
+        [-3,21,ground+.025],[1,17,ground+.025],[-1,12,ground+.025]]){
+        let a=r,b=d;
+        for(let i=0;i<9;i++){
+          const x=a+.19+.33*pick(),z=b-(.12+.24*pick())*(d<34&&d>31?.5:1);
+          strip(here(a,b,y+.012),here(x,z,y+.012),here(x,z+.027,y+.012),
+            here(a,b+.044,y+.012),0x52473b,true);
+          a=x;b=z;
+        }
+      }
+      for(const side of [-1,1]){
+        for(let i=0;i<34;i++){
+          const r=side*(2.5+2.6*pick()),d=i%2?39.4+4.7*pick():18+6.1*pick();
+          const y=d>39?top:ground+.025;
+          const size=.11+.35*pick()**2;
+          slab(axis+r,y+.044,-d,size,.092,size*.56,i%3?0x834e37:0x9b9789,pick()*PI,.38*pick());
+          if(i%7===0)tuft(r,d,.25+pick()*.49,i%3===0);
+        }
+        for(let i=0;i<6;i++){
+          const r=side*(2.3+pick()*1.6),d=25.65;
+          const h=.39+pick()*.52;
+          bar(trim,here(r,d,11.64),here(r+.15,d+.08,11.64-h),.028,0x53372b);
+        }
+      }
+      // Abandoned fit-out. Torn counter, missing tiles, exposed hanging
+      // conduit and masonry stay off the line from the drive to the court.
+      face(-10,37,top+.47,5.5,1.05,.94,0x775b46);
+      slab(axis-10.4,top+.98,-37,5.05,.1,1.3,0xb5ac9b,.06);
+      barrier(here(-12.7,37,0),here(-7.3,37,0),.62);
+      for(const r of [-11.9,-8.4,8.6,12.6]){
+        const h=15+pick()*2;
+        bar(trim,here(r,39.4,roof-.53),here(r+.32,39.4,h),.031,0x302820);
+        bar(trim,here(r+.32,39.4,h),here(r+.79,39.2,h-.54),.03,0x34281f);
+      }
+      for(let i=0;i<88;i++){
+        const side=i%2?1:-1,r=side*(9.5+6.8*pick()),d=27+16*pick();
+        const size=.14+pick()**3*.65;
+        slab(axis+r,top+.09,-d,size,.16,size*.64,i%3?0x866654:0xbab09a,pick()*PI,.47*pick());
+        if(i%8<2){
+          const [a,b]=courtPoint(r,d);
+          put(shrubs,leafcard,a,top+.24,b,1.2,.88,1,0x89844b,pick()*PI);
+        }
+      }
       for(const side of [-1,1])for(const d of [44.7,56.6]){
         barrier(here(half*side,d-1.07,0),here(half*side,d+1.07,0),.51);
       }
@@ -2751,7 +2878,8 @@ const Laoshan=(()=>{
       for(const [u,v,w,d] of [[-52,14,6,32],[-4,-10,17,10],[17,0,9,8],[48,43,32,9],[-16,51,24,5]]){
         for(let k=0;k<27;k++){
           const [a,b]=site(u+(2*pick()-1)*w,v+(2*pick()-1)*d);
-          if(abs(a-x)<5&&b>z+3)continue;
+          const [r,distance]=courtPlan(a,b);
+          if(abs(a-x)<5&&b>z+3||abs(r)<4.6&&distance> -9&&distance<45)continue;
           const y=bed(a,b);
           if(k%4===0)put(stones,boulder,a,y+.02,b,.43+pick(),.44,.67+pick(),0xd2c7ad,pick()*3);
           const height=k===1?4.6:.64+1.2*pick(),yaw=pick()*PI;
@@ -4587,7 +4715,7 @@ const Laoshan=(()=>{
       },
       dispose(){for(const t of maps)t.dispose()}};
   }
-  return {create,towerX,promenadeX,courtView:[courtView[0],worldZ(courtView[1])],moon,rests,lanes:[...lanes,beachLane,southLane,quay,...restPaths],moles,southArm,strandHomes,carParks,ringRoad,pools,shore,capeOutline,hotel:{...hotel,z:worldZ(hotel.z)},gap,islandZ,worldZ,coast,resources,
+  return {create,towerX,promenadeX,courtView:[courtView[0],worldZ(courtView[1])],moon,rests,lanes:[...lanes,beachLane,southLane,quay,...restPaths],moles,southArm,strandHomes,carParks,ringRoad,pools,shore,capeOutline,hotel:{...hotel,z:worldZ(hotel.z),yaw:hotelYaw},gap,islandZ,worldZ,coast,resources,
     bed:surface(bed,-5,paved,()=>-5),floor:surface(floor,-5,paved,pierY),board:surface(board,false,()=>false,()=>true),walkable:surfaceWalk,
     path:surface(path,Infinity,()=>0),radius:(x,z)=>radius(x,z+gap),
     islandPoint:(a,d)=>{const [x,z]=islandPoint(a,d);return [x,z-gap]},

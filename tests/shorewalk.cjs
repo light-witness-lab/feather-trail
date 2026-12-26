@@ -93,8 +93,8 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
     // The old 南塘 south-arm shore walk is no longer valid under the 1:1 DEM
     // (the old basin is dry land); the new 停船湾 jetty is covered by laoshan-big.
     if(port&&await p.evaluate(k=>Ferry.station(k).name==='酒店前广场',i%n)){
-      // Walk from the map landing, up the left ramp, through the porte
-      // cochere and back down. Only feed steering, never move the camera.
+      // Approach from both directions, descend into the open court and
+      // come back using only the player movement code.
       const result=await p.evaluate(()=>{
         const [x,z]=Laoshan.courtView,dx=x-Laoshan.hotel.x,dz=z-Laoshan.hotel.z;
         const c=(-22*dx-79*dz)/(22*22+79*79),s=(-79*dx+22*dz)/(22*22+79*79);
@@ -104,22 +104,34 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
           while(Math.hypot(cam.x-tx,cam.z-tz)>.085){
             const yaw=Math.atan2(tx-cam.x,cam.z-tz)-cam.yaw,last=cam.y;
             const moved=World.walk(Math.sin(yaw),Math.cos(yaw),.04,false);
-            if(++steps>2000||moved<.01||Math.abs(last-cam.y)>.04)
-              throw Error('Hotel drive obstruction '+[r,d,cam.x,cam.z,last,cam.y]);
+            if(++steps>5400||moved<.01||Math.abs(last-cam.y)>.044)
+              throw Error('Hotel obstruction '+[r,d,cam.x,cam.z,last,cam.y]);
             high=Math.max(high,cam.y);
           }
         }
         const low=cam.y;
-        walkTo(-37.5,74);
-        for(const side of [-1,1])for(let j=0;j<=60;j++){
-          const a=(side<0?60-j:j)*Math.PI/120;
-          walkTo(side*(17+20.5*Math.sin(a)),71-20.5*Math.cos(a));
+        for(const side of [-1,1]){
+          walkTo(side*37.5,74);
+          for(let j=60;j>=0;j--){
+            const a=j*Math.PI/120;
+            walkTo(side*(17+20.5*Math.sin(a)),71-20.5*Math.cos(a));
+          }
+          walkTo(0,50.5);
+          walkTo(side*1.7,41);
+          walkTo(side*1.7,-7);
+          if(Math.abs(cam.y-low-.58)>.01)throw Error('Wrong atrium elevation');
+          walkTo(side*1.7,41);
+          walkTo(0,50.5);
+          for(let j=0;j<=60;j++){
+            const a=j*Math.PI/120;
+            walkTo(-side*(17+20.5*Math.sin(a)),71-20.5*Math.cos(a));
+          }
+          walkTo(-side*37.5,74);walkTo(0,79);
         }
-        walkTo(37.5,74);walkTo(0,79);
         return [high-low,Math.abs(cam.y-low),steps];
       });
       assert(Math.abs(result[0]-4.36)<.01&&result[1]<.01);
-      console.log('PASS hotel approach, through arch and return',result);
+      console.log('PASS both hotel drives, lobby stairs and inner court',result);
     }
    }
    // Keep the same scooter for the return. East Bay tests the narrow
