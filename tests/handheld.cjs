@@ -11,6 +11,11 @@ const env={THREE:T,document:{createElement:()=>({getContext:()=>({drawImage(){}}
   clamp:T.MathUtils.clamp,World:{angle:x=>Math.atan2(Math.sin(x),Math.cos(x))}};
 const {Handheld,Shelf}=vm.runInNewContext(['equipment','rig','handheld'].map(f=>
   fs.readFileSync(path.join(__dirname,'../web',f+'.js'),'utf8')).join('\n')+'\n({Handheld,Shelf})',env);
+// Even a short phone lift should show a continuous zoom at 60 Hz.
+const zoom=Array.from({length:19},(_,i)=>Handheld.phase(i/18,false).zoom);
+assert.equal(zoom[0],0);assert.equal(zoom.at(-1),1);
+assert.ok(zoom.every((v,i)=>!i||v>=zoom[i-1]));
+assert.ok(zoom.filter(v=>v>0&&v<1).length>=7);
 let holder,view;
 const renderer={autoClear:true,render(scene,camera){
   scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);

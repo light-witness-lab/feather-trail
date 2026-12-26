@@ -12,7 +12,7 @@ const env={matchMedia:()=>({matches:false}),
   camera:{classList:{contains:()=>false,toggle(){}},dataset:{},style:{setProperty(){}},append(){}},
   FieldAccount:{key:k=>k},$:id=>id==='kitInventory'?null:nodes[id]??={append(){},parentNode:{firstElementChild:{}}},
   setTimeout:f=>finishSwap=f,clearTimeout:()=>{finishSwap=null},
-  performance:{now:()=>now},lock:0,hold:true,travel:null,shooting:false,
+  performance:{now:()=>now},lock:0,hold:true,travel:null,shooting:false,driveFull:()=>false,
   lastCapture:-Infinity,CameraKit:{drive:{interval:200}},Pursuit:{bursting:false},toast(){},
   async shoot(){assert.ok(power.spend());env.lastCapture=now;saved++;return true}
 };
@@ -58,7 +58,7 @@ function checkDrive(flight,interval){
   pursuit.release(9);time+=interval;pursuit.repeat();
   assert.equal(pursuit.frames,0);assert.equal(exposures.length,6);
 }
-for(const interval of [125,1000/6,250,1000/3])for(const flight of [false,true])checkDrive(flight,interval);
+for(const interval of [50,1000/17,1000/15,1000/12,100,125,1000/6,250,1000/3])for(const flight of [false,true])checkDrive(flight,interval);
 // At 30/60/120 Hz, a fractional frame deadline must not drift by a
 // full display frame on every exposure. A slow disk must not queue a burst.
 for(const hz of [30,60,120]){
@@ -157,5 +157,29 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   env.shoot=async()=>false;await frame();
   assert.equal(button['aria-pressed'],'false','stop on storage error');
   assert.equal(env.pan,false);
+  // All three exposures can start while the first JPEG is still pending.
+  // A new lock waits for these saves to drain and never shoots after lowering.
+  auto.endOuting();auto.toggle();
+  const queue=[],modes=[];
+  env.driveFull=()=>queue.length>=3;
+  env.CameraKit.drive.interval=100;
+  env.shoot=(automatic,continuous)=>{
+    assert.equal(automatic,true);
+    modes.push(continuous);
+    env.lastCapture=now;env.shooting=true;
+    return new Promise(resolve=>queue.push(resolve));
+  };
+  await frame();await frame(99);assert.equal(queue.length,1);
+  await frame(1);await frame(100);await frame(100);
+  assert.deepEqual(modes,[false,true,true]);
+  queue.shift()(true);await frame(100);
+  assert.equal(modes.length,3,'no fourth exposure even with a free slot');
+  env.lock++;await frame();
+  assert.equal(modes.length,3,'no overlapping subject changes');
+  env.hold=false;env.shooting=false;
+  for(const finish of queue.splice(0))finish(true);
+  await frame();await frame();assert.equal(modes.length,3);
+  env.hold=true;await frame();assert.deepEqual(modes,[false,true,true,false]);
+  queue.shift()(true);
   console.log('PASS automatic shutter, focus loss, two batteries, reload and mid-burst cutoff');
 })().catch(e=>{console.error(e);process.exitCode=1});

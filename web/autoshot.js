@@ -2,7 +2,7 @@
 const AutoShot=(()=>{
   const button=document.getElementById('autoShot');
   let suspended=false,enabled=false,subject=null,count=0,lostAt=null,next=0;
-  let outing={saving:false};
+  let outing={pending:0};
   function paint(){
     const n=CameraPower.left;
     if(!n)enabled=false;
@@ -22,7 +22,7 @@ const AutoShot=(()=>{
     if(enabled&&!suspended){subject=key;count=3;lostAt=null}
   }
   function endOuting(){
-    enabled=false;next=0;outing={saving:false};reset();CameraPower.reset();
+    enabled=false;next=0;outing={pending:0};reset();CameraPower.reset();
   }
   function toggle(){
     if(suspended||!ready||dialog.open||camera.classList.contains('exchanging')||camera.classList.contains('pickingKit')||!CameraPower.canShoot(true))return;
@@ -31,9 +31,9 @@ const AutoShot=(()=>{
     toast((enabled?'自动仅拍鸟 · 合焦连拍 3 张':'已关闭自动拍摄')+' · 电池 '+camera.dataset.pack+' 剩 '+CameraPower.left+' 张');
   }
   async function capture(run){
-    run.saving=true;
+    run.pending++;
     let saved;
-    try{saved=await shoot(true,count>0)}finally{run.saving=false}
+    try{saved=await shoot(true,count>0)}finally{run.pending--}
     if(outing===run&&saved===false){enabled=false;paint()}
   }
   function update(){
@@ -49,7 +49,11 @@ const AutoShot=(()=>{
       subject=lock;count=0;
     }
     lostAt=null;
-    if(count>=3||outing.saving||shooting||Pursuit.bursting||now<next||
+    // The shutter freezes pixels immediately and saveInOrder serializes
+    // commits. Only overlap exposures from this lock, never queue a later
+    // shot while waiting for another burst to finish.
+    if(count>=3||driveFull()||shooting&&!outing.pending||!count&&outing.pending||
+       Pursuit.bursting||now<next||
        now-lastCapture<CameraKit.drive.interval||camera.classList.contains('exchanging')||camera.classList.contains('pickingKit'))return;
     next=now+CameraKit.drive.interval;
     const before=lastCapture;

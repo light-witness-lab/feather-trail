@@ -20,7 +20,15 @@ url.searchParams.set('map','laoshan');
   await p.waitForFunction(()=>lock===6&&$('reticle').dataset.phase==='eye'&&!travel);
   await p.evaluate(()=>{
     const proto=HTMLCanvasElement.prototype,encode=proto.toBlob;
-    // Simulate a mobile JPEG encoder that never invokes the first callback.
+    // A failed bitmap transfer must fall back to the frozen image even if
+    // the browser also drops its first JPEG callback.
+    const send=Worker.prototype.postMessage;
+    Worker.prototype.postMessage=function(msg,...args){
+      if(!msg?.frame)return send.call(this,msg,...args);
+      Worker.prototype.postMessage=send;
+      window.transferFailed=true;
+      throw new DOMException('Test bitmap transfer failure','DataCloneError');
+    };
     proto.toBlob=function(cb,...args){
       if(this.width<1000||args[1]!==.955)return encode.call(this,cb,...args);
       proto.toBlob=encode;
@@ -28,8 +36,15 @@ url.searchParams.set('map','laoshan');
     };
   });
   const tap=()=>p.tap('#shutter');
+  const buffer=()=>p.evaluate(()=>{
+    const lcd=$('shotBuffer');
+    return [lcd.dataset.state,lcd.querySelector('b').textContent,lcd.querySelector('.bufCard span').textContent];
+  });
+  assert.deepEqual(await buffer(),['ready','15','就绪']);
   await tap();
-  assert.deepEqual(await p.evaluate(()=>[window.missed,CameraPower.left,shooting,!!manualGrip]),[true,199,true,false]);
+  await p.waitForFunction(()=>window.missed);
+  assert.deepEqual(await buffer(),['writing','14','写卡 01']);
+  assert.deepEqual(await p.evaluate(()=>[window.transferFailed,CameraPower.left,shooting,!!manualGrip]),[true,199,true,false]);
   await tap();
   assert.equal(await p.evaluate(()=>CameraPower.left),198,'second tap must expose before the first JPEG returns');
   await p.waitForFunction(()=>!shooting&&photos.length===2,null,{timeout:6500});
@@ -75,6 +90,7 @@ url.searchParams.set('map','laoshan');
   await p.waitForFunction(()=>inFlight===3);
   await p.waitForTimeout(400);
   assert.deepEqual(await p.evaluate(()=>[inFlight,CameraPower.left,Pursuit.bursting]),[3,194,true]);
+  assert.deepEqual(await buffer(),['busy','12','等待写卡'],'a stalled card is distinct from a full buffer');
   await p.waitForFunction(()=>photos.length>=7,null,{timeout:9500});
   await touch('touchEnd',[]);
   const remaining=await p.evaluate(()=>CameraPower.left);
@@ -102,6 +118,7 @@ url.searchParams.set('map','laoshan');
   await p.waitForFunction(n=>photos.length>n&&!shooting&&!Pursuit.bursting,initial,{timeout:5000});
   const stopped=await p.evaluate(()=>photos.length);
   assert.ok(stopped<=initial+3);
+  assert.deepEqual(await buffer(),['failed','15','写入失败']);
   await p.waitForTimeout(600);
   assert.deepEqual(await p.evaluate(()=>[photos.length,CameraPower.left,photos[0].src.startsWith('data:image/jpeg'),$('receiptTitle').textContent.includes('存储不足')]),
     [stopped,200-stopped,true,true]);
@@ -110,6 +127,7 @@ url.searchParams.set('map','laoshan');
   await tap();
   await p.waitForFunction(n=>photos.length===n+1&&!shooting,stopped);
   assert.ok(await p.evaluate(()=>!$('receiptTitle').textContent.includes('存储不足')));
+  assert.deepEqual(await buffer(),['ready','15','就绪']);
   console.log('PASS storage full stops a held press, keeps exportable JPEGs and recovers');
   assert.deepEqual(errors,[]);
   console.log('PASS mobile eye AF, missing first JPEG callback, immediate re-tap and third shot',saved);

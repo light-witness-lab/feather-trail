@@ -114,7 +114,7 @@ const Pursuit=(()=>{
     if(!CameraPower.canShoot()){burst=null;return}
     // A momentary loss of the subject can reject a frame. Keep the drive
     // armed only while held. Never debit a frame or queue one after release.
-    if(before===lastCapture){burst.next=now+120;return}
+    if(before===lastCapture){burst.next=now+Math.min(120,CameraKit.drive.interval);return}
     // Absorb small frame-timing errors without catching up after a stall.
     const interval=CameraKit.drive.interval;
     burst.next=Math.max(burst.n?burst.next:lastCapture,lastCapture-interval*.12)+interval;

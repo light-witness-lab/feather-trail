@@ -18,6 +18,6 @@ const doc=read('index.html')
   .replace(/<script src="start\.js"><\/script>/g,'')
   .replace(/<div class="loadBytes">.*<\/div>/,'')
   .replace(/<link rel="stylesheet" href="(kit|finder|account|driving|ferry|macro|macroalbum|touch|entrygates|birdwalk)\.css">/g,(_,file)=>'<style>'+read(file+'.css')+'</style>')
-  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style><script>window.XUNYU_ASSETS='+JSON.stringify(assets)+';window.XY_GS="'+data+'";</script>')
+  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style><script>window.XY_JPEG_WORKER='+JSON.stringify(read('photo-worker.js'))+';window.XUNYU_ASSETS='+JSON.stringify(assets)+';window.XY_GS="'+data+'";</script>')
   .replace(/<script src="(\w+.js)"><\/script>/g,(_,file)=>'<script>\n'+read(file)+'\n</script>');
 writeFileSync(process.argv[2] || fileURLToPath(new URL('../旷野之翼.html',import.meta.url)),doc);

@@ -495,7 +495,8 @@ async function afterLift(){
 function travelTo(mm,yaw,pitch){
   const end=hold?1:0;
   const weight=clamp(.92+CameraKit.optic.weight/18000,.94,1.18);
-  const duration=reduced.matches||KitSwap.busy?0:Math.abs(end-raised)*(hold?415:344)*weight;
+  const ms=touchDisplay.matches?(hold?250:210):(hold?415:344);
+  const duration=reduced.matches||KitSwap.busy?0:Math.abs(end-raised)*ms*weight;
   const dot=CameraKit.mode==='dot';
   travel={start:performance.now(),duration,from:raised,end,dot,initial:Handheld.phase(raised,dot),
     fromYaw:cam.yaw,fromPitch:cam.pitch,fromMM:cam.mm,yaw,pitch,mm};
@@ -623,6 +624,16 @@ const reticleBox={x:null,y:null,size:null};
 function track(dt){
   if(!hold)return;
   const [x,y]=World.sight();
+  // Once the phone is pointed at the chosen position, start metering
+  // during the remaining optical zoom. No lock or exposure until seated.
+  // A different subject, occlusion or hand movement discards the head start.
+  if(travel&&touchDisplay.matches&&!travel.dot&&raised>=.43&&!FieldInsects.searching){
+    const b=moveRate+panDistance+Endurance.blur*10<26?Pursuit.choose():null;
+    if(!b||b.key!==acquire)focusTime=0;
+    else focusTime=Math.min(b.flight ? .035 : .15,focusTime+dt*CameraKit.drive.af*Endurance.focus);
+    acquire=b?.key??null;
+    return;
+  }
   const subject=!travel&&(FieldInsects.searching?subjectAt(x,y):Pursuit.choose());
   const chasing=!!subject?.flight;
   Pursuit.observe(chasing);
@@ -834,6 +845,7 @@ function advance(dt,now,elapsed=dt){
   moveRate=Handling.motion(moveRate,panDistance,dt);panDistance=0;
 }
 
+let previewDue=false;
 function render(now){
   requestAnimationFrame(render);
   if(!document.hidden)FramePace.browserFrame(now);
@@ -856,13 +868,17 @@ function render(now){
   // Bound walking physics separately so slow frames do not stretch the crossing.
   const elapsed=Math.max(0,(now-frameTime)/1000),dt=Math.min(.08,elapsed);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
-  advance(dt,now,elapsed);group=World.flock(clock,approachHint);audio.updateField();drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
-  AutoShot.update();
+  advance(dt,now,elapsed);group=World.flock(clock,approachHint);audio.updateField();drawCaller();Pursuit.step(dt);track(dt);
+  // The upcoming preview already restores the live lens. Pointer events
+  // outside this loop still need their own immediate restore.
+  previewDue=true;
+  try{Pursuit.repeat();AutoShot.update()}finally{previewDue=false}
+  if(shooting)showDrive(now);
   Finder.update();
   drawField(now);
 }
 function drawField(now){
-  World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
+  World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot',travel&&!travel.dot?raised:null);
   if(!cam.thermal&&!Scouting.active&&!cam.ride&&!(FieldInsects.searching&&KitSwap.busy))World.foreground(clock,raised,KitSwap.dip);
   if(FieldMedia.busy){
     const box=reticleBox;
@@ -1029,7 +1045,9 @@ function shutterEffect(continuous){
   tripShutter();
   // Replaying the full blackout at drive speed hides the tracking subject.
   if(continuous||cam.place===5||reduced.matches)return;
-  $('flash').classList.remove('active');void $('flash').offsetWidth;$('flash').classList.add('active');
+  const flash=$('flash');
+  flash.onanimationend=()=>flash.classList.remove('active');
+  flash.classList.add('active');
 }
 function evaluateShot(b,frameBirds=[]){
   const frame=Math.max(b.sw,b.sh)/Math.min(cam.w,cam.h);
@@ -1090,9 +1108,24 @@ function receipt(p,status,transient,raceNew){
   receiptTimeout=setTimeout(dismissReceipt,transient?10000:4400);
 }
 // A shutter press exposes now, never when a previous save completes.
-// Limit live copies on phones and serialize only the album updates.
+// Keep at most three uncompressed frames. Once storage is making progress,
+// let smaller JPEGs wait in order while the next frame uses the freed slot.
+// A stalled writer gets no extra slots. Never queue future shutter presses.
 let inFlight=0,saveTail=Promise.resolve(),lastPhotoTime=0;
-const driveFull=()=>inFlight>=3;
+let encoding=0,bufferedChars=0,lastWrite=-Infinity;
+// Allow roughly one second of compressed pictures at the default rate.
+const bufferSize=15;
+const driveFull=()=>encoding>=3||inFlight>=bufferSize||
+  (inFlight>=3&&(bufferedChars>=6*1024*1024||performance.now()-lastWrite>500));
+let writeFailed=false;
+function showDrive(now){
+  // A short wait for the encoder is normal. Only flag a visible stall,
+  // and distinguish it from using the last physical slot.
+  const state=writeFailed?'failed':inFlight===bufferSize?'full':
+    inFlight&&now-lastCapture>220&&driveFull()?'busy':inFlight?'writing':'ready';
+  Finder.showBuffer(inFlight,bufferSize,state);
+}
+showDrive(0);
 function photoTime(){
   return lastPhotoTime=Math.max(Date.now(),lastPhotoTime+1);
 }
@@ -1101,16 +1134,33 @@ function beginExposure(){
 }
 function endExposure(){
   shooting=--inFlight>0;
+  if(!shooting)lastWrite=-Infinity;
+  showDrive(performance.now());
   $('forget').disabled=shooting;
   if(!shooting&&!$('atlas').hidden)showProgress();
 }
 function saveInOrder(image,commit){
   // Handle errors immediately even if a later frame finishes first.
-  const encoded=image.then(value=>({value}),error=>({error}));
+  encoding++;
+  if(inFlight===1)writeFailed=false;
+  showDrive(lastCapture);
+  const encoded=image.then(value=>{
+    const size=value.src.length+value.thumb.length;
+    bufferedChars+=size;
+    return {value,size};
+  }).catch(error=>({error,size:0})).finally(()=>{encoding--});
   const saved=saveTail.then(async()=>{
     const result=await encoded;
-    if('error' in result)throw result.error;
-    return commit(result.value);
+    let stored=false;
+    try{
+      if('error' in result)throw result.error;
+      stored=await commit(result.value);
+      return stored;
+    }finally{
+      bufferedChars-=result.size;
+      writeFailed=!stored;
+      lastWrite=stored?performance.now():-Infinity;
+    }
   });
   saveTail=saved.catch(()=>{});
   return saved;
@@ -1119,7 +1169,7 @@ async function scenePhoto(pressedAt,continuous){
   beginExposure();
   try{
     const walk=BirdWalk.frame();
-    const {image}=World.expose(clock,null,tele,false,null,continuous);
+    const {image}=World.expose(clock,null,tele,false,null,continuous,previewDue);
     const time=photoTime(),p={id:String(time),time,trigger:'manual',bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
       speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
@@ -1141,8 +1191,9 @@ async function shoot(auto=false,continuous=false){
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
   if(!CameraPower.canShoot(!auto&&!continuous)||!Endurance.canAim())return;
   hideTips();
-  // Recheck after the latest input, even if the next animation frame has not run.
-  group=World.flock(clock);track(0);
+  // Pointer input can arrive between frames. Repeats already have the
+  // current frame's visibility and focus result immediately above.
+  if(!previewDue){group=World.flock(clock);track(0)}
   // Keep the near-lock tolerance for a stationary bird, but expose this
   // frame. Never queue a later shot after the player's finger has lifted.
   let subject=lock;
@@ -1163,7 +1214,7 @@ async function shoot(auto=false,continuous=false){
   try{
     store.set('finderSeen','1');
     // Both sights show extra live space outside the recorded frame.
-    const exposure=World.expose(clock,b.key,tele,b.flight,evaluateShot,continuous);
+    const exposure=World.expose(clock,b.key,tele,b.flight,evaluateShot,continuous,previewDue);
     if(!exposure){toast('主体被遮挡或已出画，请重新瞄准');return}
     const walk=BirdWalk.frame();
     const {image,...shot}=exposure;

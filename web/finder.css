@@ -287,3 +287,54 @@
  opacity:var(--iris);transition:none;
 }
 #camera.lifting .fvCup:before,#camera.lifting .fvCup:after{opacity:var(--iris)}
+
+/* Recessed burst display in the eyecup rim, outside the sensor image. */
+#shotBuffer{
+ --lamp:#a1e9c1;--led:#344038;
+ position:absolute;z-index:6;pointer-events:none;display:none;
+ left:50%;top:85.4%;transform:translate(-50%,-50%);
+ align-items:center;gap:.75em;padding:.37em .78em;
+ font:600 clamp(11px,calc(var(--field-h)*.02),15px)/1.1 'Helvetica Neue',Arial,sans-serif;
+ font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.02em;
+ color:#dae2df;text-shadow:0 1px 2px #000;
+ background:linear-gradient(#0b1012,#151c1f);border:1px solid #030507;border-radius:.35em;
+ box-shadow:0 1px 0 #ffffff29,inset 0 1px 3px #000b;
+}
+#camera.aiming #shotBuffer{display:flex}
+#camera.lifting #shotBuffer{opacity:var(--through)}
+#camera.aiming[data-finder=dot] #shotBuffer{top:calc(var(--safe-t) + 33px)}
+#shotBuffer .bufCount{display:flex;align-items:baseline;gap:.15em}
+#shotBuffer b{font:700 1.32em/1 var(--mono);color:var(--lamp);margin-left:.2em}
+#shotBuffer small{color:#aeb9bc;font:600 .95em/1 var(--mono)}
+#shotBuffer .bufScale{
+ width:calc(var(--slots)*.49em);height:.85em;background:#3a4446;
+ --step:calc(100% / var(--slots));
+ -webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(var(--step) - 1.5px),transparent 0 var(--step));
+ mask:repeating-linear-gradient(90deg,#000 0 calc(var(--step) - 1.5px),transparent 0 var(--step));
+}
+#shotBuffer .bufScale:before{content:'';width:calc(100% * var(--free) / var(--slots));background:var(--lamp)}
+#shotBuffer .bufCard{display:flex;align-items:center;gap:.5em;width:5.2em;color:#c2cece}
+#shotBuffer .bufCard i{
+ width:.56em;height:.56em;border-radius:50%;background:var(--led);
+ box-shadow:0 0 0 1px #000,0 0 .5em var(--led);transition:background-color .18s,box-shadow .18s;
+}
+#shotBuffer:not([data-state=ready]){--led:#ff6649}
+#shotBuffer:not([data-state=ready]) .bufCard{color:#ffda90}
+#shotBuffer:not([data-state=ready]) .bufCard i{transition:none}
+#shotBuffer:is(.low,[data-state=busy]){--lamp:#ffc15b}
+#shotBuffer:is([data-state=full],[data-state=failed]){--lamp:#ff8768}
+#shotBuffer:is([data-state=full],[data-state=failed]) .bufCard{color:var(--lamp)}
+/* Keep the write lamp and pending count until the card catches up after lowering. */
+#camera:not(.aiming,.lifting,.focusingInsect) #shotBuffer:is([data-state=writing],[data-state=busy],[data-state=full]){
+ display:flex;top:auto;bottom:calc(var(--safe-b) + 8px);transform:translateX(-50%);
+}
+#camera:not(.aiming) #shotBuffer :is(.bufCount,.bufScale){display:none}
+/* On short and narrow phones clear the second shutter used for auto AF. */
+@media(max-width:650px) and (orientation:landscape),(max-height:650px) and (orientation:portrait){
+ #camera.aiming[data-finder=evf] #shotBuffer{top:max(85.4%,calc(100% - 37px))}
+ #shotBuffer{font-size:11px;gap:.5em;padding:.22em .55em}
+ #shotBuffer .bufScale{width:calc(var(--slots)*4px)}
+}
+@media(max-height:345px),(max-width:345px){
+ #camera.aiming[data-finder=dot] #shotBuffer{top:calc(var(--safe-t) + 19px)}
+}

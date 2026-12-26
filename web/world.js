@@ -194,7 +194,7 @@ const World = (() => {
     renderer=new T.WebGLRenderer({canvas,context,antialias:true});
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
     renderer.shadowMap.autoUpdate=false;
-    canvas.addEventListener('webglcontextrestored',()=>{warmed=false;renderer.shadowMap.needsUpdate=true});
+    canvas.addEventListener('webglcontextrestored',()=>{warmed=false;if(optics)optics.printReady=false;renderer.shadowMap.needsUpdate=true});
   }
   let mobilePreview=false,highPreview=false,previewRatio=1;
   function tune(){
@@ -269,6 +269,7 @@ const World = (() => {
   }
   function dispose(){
     if(!scene)return;
+    dropStill();dropPrint();dropCopy();
     if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
     window.FieldDrive?.dispose();
     if(typeof ParkRoute!=='undefined')ParkRoute.reset();
@@ -283,6 +284,10 @@ const World = (() => {
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
     spriteTex.forEach(tex=>tex.dispose());spriteTex.clear();
     for(const r of rigs.values())if(!geometries.has(r.geometry))r.geometry.dispose();
+    if(restSample){
+      restSample.traverse(o=>{o.geometry.dispose();o.material.dispose()});
+      restSample.material.map.dispose();restSample=null;
+    }
     for(const copy of warmBirds.children)copy.material.dispose();
     warmBirds.clear();
     rigs.clear();flockMeshes.clear();wakes.length=sprays.length=0;scene.clear();
@@ -792,23 +797,39 @@ const World = (() => {
   }
   // The depth buffer keeps the focus plane sharp. Aperture samples in the
   // background are rejected at depth discontinuities to avoid halos on birds.
-  let optics,warmed=false;
-  function lensPass(){
+  let optics,warmed=false,still,releaseStill;
+  function dropStill(){
+    if(!still)return;
+    clearTimeout(releaseStill);
+    if(optics.target===still)selectLens(optics.preview);
+    still.dispose();still=null;
+  }
+  function makeTarget({width,height}){
+    // Mip levels integrate the gaps between samples on large discs.
+    const target=new T.WebGLRenderTarget(width,height,{
+      colorSpace:T.SRGBColorSpace,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+    });
+    target.depthTexture=new T.DepthTexture(width,height);
+    return target;
+  }
+  function selectLens(target){
+    optics.target=target;
+    optics.uniforms.picture.value=target.texture;
+    optics.uniforms.depth.value=target.depthTexture;
+  }
+  function lensPass(capture,size){
     if(!optics){
-      // Keep shadow tones when the linear lens image is stored in an 8-bit
-      // buffer. Mip levels integrate the gaps between samples on large discs.
-      const target=new T.WebGLRenderTarget(canvas.width,canvas.height,{
-        colorSpace:T.SRGBColorSpace,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
-      });
-      target.depthTexture=new T.DepthTexture(canvas.width,canvas.height);
+      const target=makeTarget(canvas);
       const uniforms={
-        hiddenRows:{value:0},thermal:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
+        invert:{value:false},hiddenRows:{value:0},thermal:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
         flow:{value:new T.Vector2()},cap:{value:1},taps:{value:16},glass:{value:new T.Vector2(1,1)},
         eye:{value:new T.Vector4()},plume:{value:false},
         limits:{value:new T.Vector2(camera.near,camera.far)},spot:{value:new T.Vector2()},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
       };
       const material=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
-        vertexShader:'varying vec2 tex;void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}',
+        // WebGL reads from the bottom row. Flip UVs only for the photo
+        // target so the JPEG encoder gets upright rows without a CPU copy.
+        vertexShader:'uniform bool invert;varying vec2 tex;void main(){tex=vec2(uv.x,invert?1.-uv.y:uv.y);gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader:`
           varying vec2 tex;
           uniform bool thermal,plume;
@@ -897,9 +918,18 @@ const World = (() => {
           }`});
       const screen=new T.Scene();
       screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
-      optics={screen,target,uniforms,ortho:new T.OrthographicCamera(-1,1,1,-1,0,1)};
+      optics={screen,target,preview:target,uniforms,ortho:new T.OrthographicCamera(-1,1,1,-1,0,1)};
     }
-    optics.target.setSize(canvas.width,canvas.height);
+    // Reuse one full-size target for a burst, leaving the preview's
+    // colour, depth and framebuffer intact. Give it back after the press.
+    const {preview}=optics;
+    if(capture&&mobilePreview&&(preview.width!==size.width||preview.height!==size.height)){
+      still??=makeTarget(size);
+      selectLens(still);
+      clearTimeout(releaseStill);
+      releaseStill=setTimeout(dropStill,650);
+    }else selectLens(preview);
+    optics.target.setSize(size.width,size.height);
     return optics;
   }
   // Simulated false colour. Reuse the live lens depth, including foliage and
@@ -952,24 +982,28 @@ const World = (() => {
     renderer.autoClear=false;
     try{renderer.render(warmBirds,camera)}finally{renderer.autoClear=clear}
   }
-  function viewfinder(t,group,locked,settling,capture,eyecup){
+  function viewfinder(t,group,locked,settling,capture,eyecup,lift,output){
     const observe=cam.mm<=wide+2||cam.binocular;
     const thermal=!!cam.thermal&&!capture;
-    if(!renderer.capabilities.isWebGL2||(observe&&warmed&&!thermal)){renderer.render(scene,camera);return}
+    // Before the eyecup opens the moving camera body covers the centre.
+    // Keep the real perspective changing, deferring depth blur until visible.
+    const moving=mobilePreview&&!capture&&lift!=null;
+    if(!renderer.capabilities.isWebGL2||((observe||moving&&lift<.65)&&warmed&&!thermal)){renderer.render(scene,camera);return}
     // Offscreen lighting and the depth pass generate different WebGL programs
     // from the wide view. Execute both once behind the map cover. Merely
     // compiling still leaves lazy linking, buffer creation and the first
     // texture binds until the player's first lift on some drivers.
-    const {screen,target,uniforms,ortho}=lensPass();
+    const {screen,target,uniforms,ortho}=lensPass(capture,output||canvas);
+    uniforms.invert.value=!!output;
     uniforms.thermal.value=thermal;
     // The live depth pass can use fewer samples. Still images and flying
     // bursts use the complete aperture, even on the lightest preview tier.
     const live=mobilePreview&&!capture;
     const reduced=FramePace.scale<1;
-    uniforms.taps.value=!live?16:highPreview?(reduced?12:16):(reduced?8:10);
+    uniforms.taps.value=!live?16:moving&&lift<.92?6:highPreview?(reduced?12:16):(reduced?8:10);
     uniforms.glass.value.setScalar(eyecup&&!capture?cam.frame:1);
     uniforms.limits.value.set(camera.near,camera.far);
-    uniforms.pixel.value.set(1/canvas.width,1/canvas.height);
+    uniforms.pixel.value.set(1/target.width,1/target.height);
     const [sx,sy]=sight();
     let subject=group.find(o=>o.key===locked||locked==null&&o.afSubject);
     for(let i=group.length-1;!subject&&i>=0;i--){
@@ -989,7 +1023,7 @@ const World = (() => {
     const pupil=cam.mm/(1000*f*(CameraKit.optic?.factor||1));
     uniforms.aperture.value=scale()*cam.dpr*pupil*.5*
       clamp((cam.mm-wide)/138,0,1);
-    uniforms.cap.value=clamp(canvas.height*.016,6,16);
+    uniforms.cap.value=clamp(target.height*.016,6,16);
     uniforms.plume.value=!!subject?.rig?.plumage;
     const eye=uniforms.eye.value;
     if(subject&&locked!=null&&!subject.bodyFocus){
@@ -998,7 +1032,7 @@ const World = (() => {
     }else eye.set(0,0,0,0);
     const flow=uniforms.flow.value;
     if(cam.streak&&subject?.flight&&locked!=null){
-      flow.set(...cam.streak).multiplyScalar(cam.dpr).clampLength(0,canvas.height*.052);
+      flow.set(...cam.streak).multiplyScalar(cam.dpr).clampLength(0,target.height*.052);
     }else flow.set(0,0);
     // fvDeck covers the bottom 19% of the view. Only crop
     // settled mobile EVF previews. Keep extra rows for the blur kernel.
@@ -1012,12 +1046,31 @@ const World = (() => {
     // Thermal only samples level 0. Allocate the full chain as usual, but
     // skip rebuilding it until the next optical frame.
     if(thermal)target.texture.generateMipmaps=false;
-    try{renderer.render(scene,camera)}finally{
+    try{
+      if(!warmed&&mobilePreview&&!restSample){
+        // The first visible bird may arrive only after the terrain. Compile
+        // its two materials in both colour spaces before the first lift.
+        restSample=new T.Mesh(new T.PlaneGeometry(1,1),restMaterial(new T.Texture()));
+        restSample.add(footShadow());
+        renderer.compile(restSample,camera,scene);
+      }
+      renderer.render(scene,camera)
+    }finally{
       if(thermal)target.texture.generateMipmaps=true;
       renderer.setRenderTarget(null);
       if(bottom){target.scissorTest=false;target.scissor.set(0,0,target.width,target.height)}
     }
-    renderer.render(screen,ortho);
+    if(!warmed&&restSample)renderer.compile(restSample,camera,scene);
+    // Offscreen sRGB conversion uses a different fragment program. Warm
+    // it once under the loading cover, using only a few pixels.
+    if(!warmed&&mobilePreview&&!optics.printReady){
+      const sample=new T.WebGLRenderTarget(4,4,{colorSpace:T.SRGBColorSpace,depthBuffer:false});
+      renderer.setRenderTarget(sample);
+      try{renderer.render(screen,ortho);optics.printReady=true}
+      finally{renderer.setRenderTarget(null);sample.dispose()}
+    }
+    if(output)renderer.setRenderTarget(output);
+    try{renderer.render(screen,ortho)}finally{if(output)renderer.setRenderTarget(null)}
     warmed=true;
     // Keep the actual observation image, including the direct splat pass.
     if(thermal)heatMap(target);
@@ -1101,7 +1154,12 @@ const World = (() => {
       prey.scale.set(size,size*b.width/b.height,size*b.width);
     }
   }
-  function prepare(t,group,lens=camera){
+  let restSample;
+  function restMaterial(map){
+    return new T.MeshBasicMaterial({map,side:T.DoubleSide,color:light[cam.place],
+      alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true});
+  }
+  function prepare(t,group,lens=camera,output=null){
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
       if(!b.visible)continue;
@@ -1132,8 +1190,7 @@ const World = (() => {
       const key=b.water?.feet?(b.egretRight?'wadingR:':'wading:')+b.key:b.key;
       let mesh=flockMeshes.get(key);
       if(!mesh){
-        mesh=new T.Mesh(b.water?.feet?BirdFlight.waderBody(b.egretRight):new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
-          color:light[cam.place],alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true}));
+        mesh=new T.Mesh(b.water?.feet?BirdFlight.waderBody(b.egretRight):new T.PlaneGeometry(1,1),restMaterial(texture(b)));
         if(Wildlife.duck(b.id)){
           const line=mesh.userData.line={value:-1000};
           mesh.material.onBeforeCompile=shader=>{
@@ -1167,46 +1224,191 @@ const World = (() => {
       mesh.userData.stepLegs?.(b);
     }
     window.PeerDemo?.update(scene,cam,t,group);
-    land.tick(t,lens,reduce,group);
+    land.tick(t,lens,reduce,group,output);
     surface(t,group);
   }
-  function draw(t,group,locked,settling=0,capture=false,eyecup=false){
-    prepare(t,group);
+  function draw(t,group,locked,settling=0,capture=false,eyecup=false,lift=null,output=null){
+    prepare(t,group,camera,output);
     if(typeof FieldInsects!=='undefined')FieldInsects.step(cam,t);
-    viewfinder(t,group,locked,settling,capture,eyecup);
+    viewfinder(t,group,locked,settling,capture,eyecup,lift,output);
   }
-  function expose(t,id,mm,flight,grade,continuous=false){
+  // The displayed canvas never resizes for a phone exposure. Keep the
+  // finished image separate from the depth pass and from the next preview.
+  const sparePrints=[];
+  let releasePrint;
+  function dropPrint(){
+    if(!sparePrints.length)return;
+    clearTimeout(releasePrint);
+    for(const output of sparePrints)output.dispose();
+    sparePrints.length=0;
+  }
+  function printTarget(ratio){
+    const w=Math.floor(cam.w*ratio),h=Math.floor(cam.h*ratio);
+    const output=sparePrints.pop()||new T.WebGLRenderTarget(w,h,{colorSpace:T.SRGBColorSpace,depthBuffer:false});
+    output.setSize(w,h);
+    return output;
+  }
+  async function readPrint(output,worker,quality){
+    const gl=renderer.getContext(),{width,height}=output;
+    let sync;
+    const bytes=width*height*4;
+    try{
+      sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(sync){
+        gl.flush();
+        const until=performance.now()+350;
+        do{
+          await new Promise(resolve=>setTimeout(resolve,4));
+        }while(gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED&&performance.now()<until);
+      }
+      const data=new Uint8Array(bytes);
+      renderer.readRenderTargetPixels(output,0,0,width,height,data);
+      if(data[3]!==255)throw Error('Photo read failed');
+      if(worker&&worker===encoder){
+        // Transfer ownership, keeping the GPU image intact until the JPEG
+        // is acknowledged. A failed worker can still recover this exposure.
+        const photo=await backgroundPhoto(worker,{width,height,pixels:data},quality);
+        if(photo)return photo;
+      }
+      const pixels=data.byteLength?data:new Uint8Array(bytes);
+      if(!data.byteLength)renderer.readRenderTargetPixels(output,0,0,width,height,pixels);
+      if(pixels[3]!==255)throw Error('Photo unavailable');
+      const copy=document.createElement('canvas');
+      copy.width=width;copy.height=height;
+      copy.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),width,height),0,0);
+      return encodeCanvas(copy,quality);
+    }finally{
+      if(sync)gl.deleteSync(sync);
+      // Two reusable slots at most, released together once the burst ends.
+      if(sparePrints.length>=2)output.dispose();
+      else{
+        sparePrints.push(output);clearTimeout(releasePrint);
+        releasePrint=setTimeout(dropPrint,650);
+      }
+    }
+  }
+  function expose(t,id,mm,flight,grade,continuous=false,previewDue=false){
     const previous={mm:cam.mm,frame:cam.frame,dpr:cam.dpr,streak:cam.streak};
     const mobile=matchMedia('(pointer:coarse)').matches;
     const edge=flight?(mobile?1440:1920):(mobile?2048:2560);
     const ratio=Math.max(previewRatio,Math.min(edge,renderer.capabilities.maxTextureSize)/Math.max(cam.w,cam.h));
+    let output,handedOff=false;
     try{
       cam.frame=1;cam.mm=mm;
       if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/(previous.mm*previous.frame));
       const birds=flock(t),subject=birds.find(b=>b.key===id);
       if(id!=null&&!subject?.visible)return null;
       if(id!=null&&!focusPoint(subject,birds))return null;
-      if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
-      draw(t,birds,id,1,true);
-      return {...(id==null?{}:grade(subject,birds)),
+      if(mobilePreview&&renderer.capabilities.isWebGL2&&mm>wide+2&&!cam.binocular)output=printTarget(ratio);
+      if(!output&&ratio!==cam.dpr)renderer.setPixelRatio(ratio);
+      cam.dpr=ratio;
+      draw(t,birds,id,1,true,false,null,output);
+      const shot={...(id==null?{}:grade(subject,birds)),
         plumage:subject&&images[subject.id]?.form?.label,
         moment:subject&&(subject.stage||(subject.water?.feed>.4?'觅食':subject.flight?'飞行':subject.water?'水面':'停栖')),
-        image:World.snapshot(continuous)};
+        image:World.snapshot(continuous,output)};
+      handedOff=true;
+      return shot;
     }finally{
-      if(cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
+      if(output&&!handedOff)output.dispose();
+      if(!output&&cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);
       project();
-      if(mm!==previous.mm||ratio!==previous.dpr||previous.frame<1)draw(t,flock(t),id,1,false,previous.frame<1);
+      if(mm!==previous.mm||ratio!==previous.dpr||previous.frame<1){
+        const preview=flock(t);
+        if(!output&&!previewDue)draw(t,preview,id,1,false,previous.frame<1);
+      }
     }
   }
-  async function snapshot(continuous=false){
-    // Copy both sizes at the shutter instant, before restoring the EVF.
-    // Encode the copies asynchronously so panning can continue while saving.
+  // The same three-exposure limit also bounds pending frozen pixels.
+  // Retain the source until encoding succeeds so a worker failure or a
+  // backgrounded tab cannot substitute a later view for the shutter frame.
+  let encoder,serial=0;
+  const pendingPhotos=new Map();
+  function stopEncoder(){
+    encoder?.terminate();encoder=null;
+    for(const finish of pendingPhotos.values())finish(null);
+  }
+  function photoEncoder(){
+    if(encoder!==undefined)return encoder;
+    encoder=null;
+    if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||
+       !OffscreenCanvas.prototype.convertToBlob||typeof createImageBitmap!=='function')return null;
+    let local;
+    try{
+      const build=document.documentElement.dataset.build;
+      if(window.XY_JPEG_WORKER)local=URL.createObjectURL(new Blob([window.XY_JPEG_WORKER],{type:'text/javascript'}));
+      else if(location.protocol!=='https:'&&location.protocol!=='http:')return null;
+      encoder=new Worker(local||'photo-worker.js'+(build?'?v='+build:''));
+      encoder.onerror=e=>{e.preventDefault();stopEncoder()};
+      encoder.onmessageerror=stopEncoder;
+      encoder.onmessage=({data})=>{
+        if(data.failed){stopEncoder();return}
+        pendingPhotos.get(data.id)?.({src:data.src,thumb:data.thumb});
+      };
+    }catch{stopEncoder()}
+    finally{if(local)URL.revokeObjectURL(local)}
+    return encoder;
+  }
+  function backgroundPhoto(worker,source,quality){
+    return new Promise(resolve=>{
+      const id=++serial,timer=setTimeout(stopEncoder,1800);
+      pendingPhotos.set(id,result=>{
+        clearTimeout(timer);pendingPhotos.delete(id);resolve(result);
+      });
+      if(source.pixels){
+        try{worker.postMessage({id,frame:source,quality},[source.pixels.buffer])}
+        catch{stopEncoder()}
+        return;
+      }
+      Promise.resolve().then(()=>createImageBitmap(source)).then(frame=>{
+        if(!pendingPhotos.has(id)){frame.close();return}
+        try{worker.postMessage({id,frame,quality},[frame])}
+        catch{frame.close();stopEncoder()}
+      },stopEncoder);
+    });
+  }
+  // Cache one free backing store between presses. A frame still owned by
+  // the encoder cannot be reused, even if the next exposure is already due.
+  let spareCopy,releaseCopy;
+  function dropCopy(){
+    if(!spareCopy)return;
+    clearTimeout(releaseCopy);
+    spareCopy.width=spareCopy.height=0;spareCopy=null;
+  }
+  function freezeFrame(){
+    const copy=spareCopy||document.createElement('canvas');
+    spareCopy=null;clearTimeout(releaseCopy);
+    if(copy.width!==canvas.width)copy.width=canvas.width;
+    if(copy.height!==canvas.height)copy.height=canvas.height;
+    const ctx=copy.getContext('2d');
+    ctx.globalCompositeOperation='copy';
+    ctx.drawImage(canvas,0,0);
+    return copy;
+  }
+  async function snapshot(continuous=false,output=null){
+    const quality=continuous ? .89 : .955;
+    const worker=photoEncoder();
+    if(output)return readPrint(output,worker,quality);
+    let source=canvas;
+    if(worker){
+      source=freezeFrame();
+      const photo=await backgroundPhoto(worker,source,quality);
+      if(photo){
+        if(spareCopy)source.width=source.height=0;
+        else{spareCopy=source;releaseCopy=setTimeout(dropCopy,650)}
+        return photo;
+      }
+    }
+    return encodeCanvas(source,quality);
+  }
+  async function encodeCanvas(source,quality){
+    // Legacy browsers and worker failures use the same frozen exposure.
     const save=(max,q)=>{
-      const c=document.createElement('canvas'),ratio=Math.min(1,max/Math.max(canvas.width,canvas.height));
-      c.width=Math.round(canvas.width*ratio);c.height=Math.round(canvas.height*ratio);
+      const c=document.createElement('canvas'),ratio=Math.min(1,max/Math.max(source.width,source.height));
+      c.width=Math.round(source.width*ratio);c.height=Math.round(source.height*ratio);
       const c2=c.getContext('2d');
-      c2.imageSmoothingQuality='high';c2.drawImage(canvas,0,0,c.width,c.height);
+      c2.imageSmoothingQuality='high';c2.drawImage(source,0,0,c.width,c.height);
       // WebKit can leave an encode/read pending after a tab switch. Fall
       // back to the same frozen pixels, never to the current viewfinder.
       return new Promise((resolve,reject)=>{
@@ -1239,7 +1441,9 @@ const World = (() => {
     };
     // Keep original dimensions and first-shot quality. Compress only the
     // following frames to limit album growth on sustained presses.
-    const [src,thumb]=await Promise.all([save(2560,continuous ? .89 : .955),save(360,.78)]);
+    const copies=[save(2560,quality),save(360,.78)];
+    if(source!==canvas)source.width=source.height=0;
+    const [src,thumb]=await Promise.all(copies);
     return {src,thumb};
   }
   // Excluded from exposure and depth-of-field passes, including red-dot JPEGs.

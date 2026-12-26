@@ -210,7 +210,10 @@ const Woodland=(()=>{
       const proxy=new T.Mesh(tube,proxyMaterial);
       proxy.renderOrder=-5;scene.add(proxy);occluders.push(proxy);
     }
-    function tick(t,cam){gs.tick(cam,canvas.width,canvas.height,cam.zoom>1+2/62)}
+    function tick(t,cam,reduce,group,output){
+      const size=output||canvas;
+      gs.tick(cam,size.width,size.height,cam.zoom>1+2/62);
+    }
     function dispose(){gs.dispose();env.dispose();shade.dispose();owned.forEach(tex=>tex.dispose())}
     function refine(key){
       const tex={woods:env,soil,moss,trunk,leaves}[key];

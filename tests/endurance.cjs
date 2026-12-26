@@ -30,7 +30,7 @@ function session(hz=60,saved=new Map()){
     const profile=E.profile(b,l,m);
     assert.ok(Object.values(profile).every(Number.isFinite),b.id+' '+l.id);
     assert.ok(profile.kg>.5&&profile.hold>13);
-    assert.ok(profile.fps>=5&&profile.fps<=8);
+    assert.ok(profile.fps>=12&&profile.fps<=20);
     assert.equal(profile.interval,1000/profile.fps);
     assert.ok(profile.af>.75&&profile.af<1.3);
     if(b.fixed&&m==='evf')assert.equal(profile.kg,(l.weight+110)/1000);
@@ -43,15 +43,16 @@ function session(hz=60,saved=new Map()){
     return E.drive(body,optic);
   };
   assert.equal(drive('nikon').fps,drive('z8').fps);
-  assert.equal(drive('canon').fps,6);
+  assert.equal(drive('canon').fps,15);
   assert.ok(drive('z8').fps>drive('z70').fps);
-  assert.equal(drive('p1000').fps,5);
+  assert.equal(drive('p1000').fps,12);
   assert.ok(drive('a9iii').fps>drive('a7v').fps);
   assert.ok(drive('nikon','640').af>drive('nikon','663').af&&drive('nikon','663').af>drive('nikon').af);
   assert.equal(drive('nikon','640').interval,drive('nikon').interval);
   const b=Shelf.choose('r10','zoom').body;
   const [short,normal,long]=Shelf.macroLenses(b).map(l=>E.drive(b,l));
-  assert.ok(short.af>normal.af&&normal.af>long.af&&short.fps===drive('r10').fps);
+  assert.ok(short.af>normal.af&&normal.af>long.af);
+  assert.deepEqual([short.fps,normal.fps,long.fps],[8,8,8]);
 }
 for(const hz of [15,60,120]){
   const s=session(hz);

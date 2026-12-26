@@ -17,6 +17,23 @@ async function exercise(browser,touch,auto){
     await p.evaluate(()=>{
       const encode=HTMLCanvasElement.prototype.toBlob;
       window.jpegFrames=[];
+      window.busyFrames=[0,0];
+      window.bufferSamples=[];
+      const save=saveInOrder;
+      window.saveInOrder=function(...args){
+        const task=save(...args);
+        const lcd=$('shotBuffer');
+        bufferSamples.push([inFlight,Number(lcd.querySelector('b').textContent),
+          Number(lcd.style.getPropertyValue('--free')),lcd.dataset.state]);
+        busyFrames[0]=Math.max(busyFrames[0],encoding);
+        busyFrames[1]=Math.max(busyFrames[1],inFlight);
+        return task;
+      };
+      const send=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=function(msg,...rest){
+        if(msg?.frame?.width>1000&&msg.quality)jpegFrames.push([msg.frame.width,msg.frame.height,msg.quality]);
+        return send.call(this,msg,...rest);
+      };
       HTMLCanvasElement.prototype.toBlob=function(fn,type,quality){
         if(type==='image/jpeg'&&this.width>1000)jpegFrames.push([this.width,this.height,quality]);
         return encode.call(this,fn,type,quality);
@@ -36,6 +53,10 @@ async function exercise(browser,touch,auto){
     await p.waitForFunction(()=>lock===6&&!travel);
     if(auto)await p.waitForFunction(()=>photos.length===3&&!shooting);
     const initial=auto?3:0;
+    const lcd=p.locator('#shotBuffer');
+    assert.ok(await lcd.isVisible());
+    assert.equal(await lcd.getAttribute('data-state'),'ready');
+    assert.equal(await lcd.locator('b').textContent(),'15');
     const fingers=[aim];
     if(auto&&touch){
       const r=await p.locator('#shutter').boundingBox();
@@ -45,6 +66,14 @@ async function exercise(browser,touch,auto){
       await p.waitForTimeout(400);
       assert.deepEqual(await p.evaluate(()=>[photos.length,CameraPower.left,!!hold]),[3,197,true]);
     }
+    // Force the JPEG buffer to be useful, with writes still progressing.
+    if(touch&&auto)await p.evaluate(()=>{
+      const put=db.put;
+      db.put=async photo=>{
+        await new Promise(resolve=>setTimeout(resolve,235));
+        return put(photo);
+      };
+    });
     if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'drive-'+touch+'-'+auto+'.jpg')});
     if(touch){
       const r=await p.locator(auto?'#manualShutter':'#shutter').boundingBox();assert.ok(r);
@@ -61,6 +90,19 @@ async function exercise(browser,touch,auto){
     assert.deepEqual(await p.evaluate(()=>[photos.length,CameraPower.left,
       photos.filter(o=>o.trigger==='auto').length,photos.every(o=>o.bird===6&&o.src.length>5000)]),
       [count,200-count,initial,true]);
+    const [raw,queued]=await p.evaluate(()=>busyFrames);
+    assert.ok(raw>0&&raw<=3&&queued<=15);
+    if(touch&&auto)assert.ok(queued>3,'slow storage should use the compressed frame buffer');
+    assert.deepEqual(await p.evaluate(()=>[encoding,bufferedChars,inFlight,
+      photos.every((p,i)=>!i||p.time<photos[i-1].time)]),[0,0,0,true]);
+    const samples=await p.evaluate(()=>bufferSamples);
+    assert.equal(samples.length,count);
+    for(const [pending,free,bars,state] of samples){
+      assert.equal(free,15-pending);assert.equal(bars,free);
+      assert.equal(state,free?'writing':'full');
+    }
+    assert.equal(await lcd.getAttribute('data-state'),'ready');
+    assert.equal(await lcd.locator('b').textContent(),'15');
     const frames=await p.evaluate(()=>jpegFrames);
     assert.equal(frames.length,count);
     for(const [i,[w,h,q]] of frames.entries()){
@@ -69,7 +111,7 @@ async function exercise(browser,touch,auto){
     }
     if(!touch)await p.mouse.up({button:'right'});
     assert.deepEqual(errors,[]);
-    console.log('PASS held egret',touch?'touch':'mouse','automatic',initial,'manual',count-initial);
+    console.log('PASS held egret',touch?'touch':'mouse','automatic',initial,'manual',count-initial,'peak raw',raw,'pending',queued);
   }finally{await p.close()}
 }
 (async()=>{

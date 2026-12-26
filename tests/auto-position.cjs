@@ -53,6 +53,17 @@ url.search='?map=shushan&v=4&season=summer';
    assert.ok(shutter.every((value,index)=>Math.abs(value-start[index])<=.05),
      'auto shot button moved: '+JSON.stringify([start,shutter]));
    await p.tap('#autoShot');await p.waitForFunction(()=>AutoShot.active);
+   const panel=await p.evaluate(()=>{
+     const lcd=$('shotBuffer'),r=lcd.getBoundingClientRect();
+     const overlaps=el=>{
+       const b=el.getBoundingClientRect();
+       return b.width&&b.left<r.right&&b.right>r.left&&b.bottom>r.top&&b.top<r.bottom;
+     };
+     const blockers=['shutter','manualShutter','packReadout','af','stick','autoShot','reticle'];
+     return [r.width>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,
+       getComputedStyle(lcd).pointerEvents,blockers.filter(key=>overlaps($(key)))];
+   });
+   assert.deepEqual(panel,[true,'none',[]],'finder buffer must clear both shutters and the focus area');
    await shot('finder');await p.tap('#autoShot');
    assert.ok(await p.evaluate(()=>!AutoShot.active));
    await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);

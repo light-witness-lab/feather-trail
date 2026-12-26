@@ -20,8 +20,13 @@ const Handheld=(()=>{
   const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
   // Shared by the foreground, optical zoom and HUD. The return trip reads
   // the same curve backwards, including a reversal partway through the lift.
+  // Spread the phone's zoom across several display intervals instead of
+  // switching almost the whole focal range in two or three frames.
   const phase=(lift,dot)=>dot?{
     pan:smooth(.025,.575,lift),zoom:smooth(.33,.76,lift),seat:smooth(.71,.82,lift),iris:1,hud:smooth(.77,.95,lift)
+  }:touchDisplay.matches?{
+    pan:smooth(.015,.39,lift),zoom:smooth(.35,.82,lift),seat:smooth(.49,.66,lift),
+    iris:smooth(.65,.94,lift),hud:smooth(.78,.96,lift)
   }:{
     pan:smooth(.025,.575,lift),zoom:smooth(.55,.67,lift),seat:smooth(.49,.66,lift),
     iris:smooth(.65,.94,lift),hud:smooth(.78,.96,lift)

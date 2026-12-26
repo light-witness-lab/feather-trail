@@ -198,5 +198,30 @@ const Finder=(()=>{
     gate.hidden=fraction>.98;
     gate.classList.toggle('fvNarrow',fraction<.066);
   }
-  return {sync,update,showPace};
+  // The free count reflects slots in the save queue, independent of card
+  // capacity. Keep the LCD still between changes, even at high refresh rates.
+  const buffer=get('shotBuffer'),remaining=buffer.querySelector('b'),limit=buffer.querySelector('small');
+  const writing=buffer.querySelector('.bufCard span');
+  let shownCount=-1,shownState;
+  function showBuffer(pending,capacity,state){
+    if(pending===shownCount&&state===shownState)return;
+    if(shownCount<0){
+      limit.textContent='/'+capacity;
+      buffer.style.setProperty('--slots',capacity);
+    }
+    const free=capacity-pending;
+    if(pending!==shownCount){
+      remaining.textContent=String(free).padStart(2,'0');
+      buffer.style.setProperty('--free',free);
+      buffer.classList.toggle('low',free<=3);
+    }
+    if(state!==shownState)buffer.dataset.state=state;
+    const label=state==='failed'?'写入失败':state==='full'?'缓存已满':
+      state==='busy'?'等待写卡':pending?'写卡 '+String(pending).padStart(2,'0'):'就绪';
+    writing.textContent=label;
+    buffer.setAttribute('aria-label','连拍缓存剩余 '+free+' 张，共 '+capacity+' 张'+
+      (pending?'，还有 '+pending+' 张待保存':'')+(state==='writing'?'':'，'+label));
+    shownCount=pending;shownState=state;
+  }
+  return {sync,update,showPace,showBuffer};
 })();

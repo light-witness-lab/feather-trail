@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山山顶广场和桃花岛湖径恢复通行。','姥山岛修复老虎塘深坑，调整南船塘渔船、渔村房屋、月亮亭前场和水鸟落点。','加快进岛加载，优化举镜对焦。手机设置新增「检测高刷」，预览调整不影响原片。'];
+  const notes=['手机举镜更快，取景器放大更平滑。','自动拍鸟每次合焦最多拍 3 张。手动按住快门可持续连拍，松手即停。','拍鸟连拍提速至每秒 12–20 张。取景器显示剩余缓存和待写入张数，写卡灯熄灭后再关闭页面。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
