@@ -25,6 +25,26 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口绿色围栏柱',
         '祥云广场 · 服务木屋','祥云广场 · 花池','月季园 · 月季花丛','桃花岛 · 花冠','南坡花谷 · 林下花带','苇荡渔音 · 芦苇','苇荡渔音 · 观鸟木台'])features[n]=0;
       World.field.scene.traverse(o=>{if(o.name in features)features[o.name]++});
+      // Walk both landings into the 3-way crossing, including the turn.
+      for(const road of S.roads.filter(r=>r.name==='北麓林廊')){
+        let prev;
+        for(let i=1;i<road.points.length;i++){
+          const [x,z]=road.points[i-1],[u,v]=road.points[i];
+          const n=Math.ceil(Math.hypot(u-x,v-z)/.2);
+          for(let j=0;j<=n;j++){
+            const a=x+(u-x)*j/n,b=z+(v-z)*j/n,y=S.floor(a,b);
+            if(!S.walkable(a,b)||!World.clear(a,b,.35))throw Error('北麓林廊 blocked '+[a,b,road.id]);
+            if(prev!==undefined&&Math.abs(prev-y)>.18)throw Error('北麓林廊 ledge '+[a,b,prev,y]);
+            prev=y;
+          }
+        }
+      }
+      for(const p of S.lookouts){
+        const name='山顶眺台 · '+p.bearing+'°';
+        const mesh=World.field.scene.getObjectByName(name);
+        if(!mesh?.isInstancedMesh||mesh.count<21)throw Error('missing viewing deck '+name);
+        if(!World.clear(p.x,p.z,.35)||Math.abs(S.floor(p.x,p.z)-p.y)>.08)throw Error('blocked '+name);
+      }
       const top=S.stations[5],plaza=[];
       for(let i=0;i<40;i++){
         const t=i*Math.PI/20;

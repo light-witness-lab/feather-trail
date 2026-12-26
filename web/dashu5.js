@@ -16,6 +16,10 @@ const Dashu5=(()=>{
     const r=H[j],q=H[j+1];
     return r[i]*(1-a)*(1-b)+r[i+1]*a*(1-b)+q[i]*(1-a)*b+q[i+1]*a*b;
   }
+  const lookouts=[[-7.21,-10.77,105],[-122.98,48.01,275]].map(([x,z,bearing])=>{
+    const a=bearing*PI/180;
+    return {x,z,bearing,dx:sin(a),dz:-cos(a),y:elevation(x,z)};
+  });
   const stations=D.stations.map((s,i)=>{
     const down=Math.atan2(-38.56-s.x,s.z-1.03);
     return {...s,no:i+1,yaw:i===5?-.95:i===11?-.1:i===23?Math.PI:down,pitch:.045,
@@ -199,10 +203,17 @@ const Dashu5=(()=>{
       const d=min(rr(bx,bz,6.5,12.2),max(0,hypot(x-tx,z-tz)-8.5));
       if(d<6)h+=(211-h)*smooth((6-d)/6);
     }
+    if(x> -134&&x<4&&z> -22&&z<59)for(const p of lookouts){
+      const d=hypot(x-p.x,z-p.z);
+      if(d<10)h+=(p.y-h)*smooth((10-d)/5);
+    }
+    if(x>172&&x<215&&z> -1096&&z< -1040)for(const [u,v,y] of [[179.6,-1087.7,30.48],[207.59,-1087.91,30.02],[204.38,-1047.78,30.46]]){
+      h+=(y-h)*smooth((6-hypot(x-u,z-v))/4);
+    }
     return h;
   }
   const naturalGround=ground;
-  function floor(x,z){const ty=towerFloor(x,z);if(ty!==undefined)return ty;if(zooBridge){const by=zooBridge.heightAt(x,z);if(by!==null)return by;}return ground(x,z);}
+  function floor(x,z){const cy=crossingY(x,z);if(cy!==undefined)return cy;const ty=towerFloor(x,z);if(ty!==undefined)return ty;if(zooBridge){const by=zooBridge.heightAt(x,z);if(by!==null)return by;}return ground(x,z);}
   function walkable(x,z){
     if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
     if(basin(x,z,1.012))return false;
@@ -304,6 +315,33 @@ const Dashu5=(()=>{
   })();
   roads.push({name:'诺亚方舟观景桥',kind:'bridge',width:zooBridge.width,points:zooBridge.pts});
   network.push(zooBridge.pts);
+  // © OpenStreetMap contributors, 2026-12-26. The northern crossing
+  // connects three flights. Heights and the park connector are game grades.
+  const crossing=[
+    [1004660880,179.6,185.72,-1087.7,30.48,32.86,15],
+    [1004660879,201.03,207.59,-1087.91,32.86,30.02,18],
+    [1004660876,194.18,204.38,-1047.78,32.86,30.46,20]
+  ].map(([id,x,u,z,start,end,count])=>({id,x,u,z,start,end,count}));
+  function foot(id,points,width=2.4,kind='trail',raised=false){
+    roads.push({id,name:'北麓林廊',kind,width,points,raised});
+    network.push(points);
+  }
+  const hub=[192.57,-1087.79],turn=[193.01,-1047.78];
+  for(const f of crossing)foot(f.id,[[f.x,f.z],[f.u,f.z]],2.4,'steps',true);
+  foot(1004660874,[[185.72,-1087.7],hub,[201.03,-1087.91]],2.4,'trail',true);
+  foot(1004660875,[hub,turn,[194.18,-1047.78]],2.4,'trail',true);
+  foot(1004660877,[[179.6,-1087.7],[176.98,-1083.42],[168,-1060],[160,-1014],[168,-975],[171.4,-935.16]]);
+  foot(1004660878,[[207.59,-1087.91],[209.92,-1083.64],[213,-1066],[207.81,-1052.21],[204.38,-1047.78]]);
+  foot('north-link',[[204.38,-1047.78],[205.95,-1047.78],[205.95,-1044.6],[198,-1023],[201,-981],[190,-957],[171.4,-935.16]]);
+  roads.push({name:'东眺台小径',kind:'trail',width:1.9,points:[[-5.04,-5.98],[-7.21,-10.77]]});
+  network.push(roads[roads.length-1].points);
+  function crossingY(x,z){
+    if(x<178||x>209||z< -1089.2||z> -1046.45)return;
+    for(const f of crossing)if(abs(z-f.z)<=1.21&&x>=f.x&&x<=f.u)
+      return f.start+(f.end-f.start)*(x-f.x)/(f.u-f.x);
+    if(z>=-1089&&z<=-1086.59&&x>=185.72&&x<=201.03||
+       z>=-1087.79&&z<=-1046.58&&abs(x-192.57-.011*(z+1087.79))<=1.21)return 32.86;
+  }
   const trailGrid=new Map(),edges=[];
   const bucket=(x,z)=>(x>>5)*256+(z>>5);
   for(const r of roads)for(let i=1;i<r.points.length;i++){
@@ -342,7 +380,7 @@ const Dashu5=(()=>{
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
   const big={big:true,v5:true,scale:.75,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
-    ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
+    lookouts,crossing,ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
     gateSites,entranceYard,entranceSpawn,
     stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,relocateBike,cycleBay,

@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山山顶广场和桃花岛湖径恢复通行。','姥山岛修复老虎塘深坑，调整南船塘渔船、渔村房屋、月亮亭前场和水鸟落点。','加快进岛加载，优化举镜对焦。手机设置新增「检测高刷」，预览调整不影响原片。'];
+  const notes=['大蜀山新增东西眺台和北麓步阶，修通山顶广场与桃花岛湖径。','姥山岛月亮亭移至渔村旁，补建临湖亭台、游客中心和旧酒店三座内院。','加快进岛加载，优化举镜对焦。手机设置新增「检测高刷」，预览调整不影响原片。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

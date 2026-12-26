@@ -242,15 +242,23 @@ for(let d=60;d<=80;d++)assert(Math.abs(checkCourt(0,d,d===78)-7.92)<.001);
 assert(!land.openGround(...courtPoint(0,56.35),.24),'walked through raised podium');
 // The 1:1 shelf is 8.5 m while the old hotel storeys stood on the 14 m
 // terrace: the wing plinths used to hang 4.64 m in the air. The underside
-// of all six wings must now be buried in the terrain.
+// of all seven wings must now be buried in the terrain.
 {
   const hx=Laoshan.hotel.x,hz=Laoshan.hotel.z,dx=Laoshan.courtView[0]-hx,dz=Laoshan.courtView[1]-hz;
   const hc=(-22*dx-79*dz)/(22*22+79*79),hs=(-79*dx+22*dz)/(22*22+79*79);
-  for(const [u,v] of [[-8,-35],[-70,-29],[59,-14],[-30,9],[47,22],[-25,38]]){
-    const px=hx+u*hc+v*hs,pz=hz-u*hs+v*hc;
+  // Guest wings are rotated relative to the original drop-off circle.
+  const c=hc*Math.cos(.2)-hs*Math.sin(.2),s=hs*Math.cos(.2)+hc*Math.sin(.2);
+  for(const [u,v] of [[-8,-14],[-71,-2],[76,-16],[-37,27],[65,23],[11,49],[23,-32.75]]){
+    const px=hx+u*c+v*s,pz=hz-u*s+v*c;
     const ray=new T.Raycaster(new T.Vector3(px,0,pz),new T.Vector3(0,1,0),0,80);
     const hit=ray.intersectObjects(land.occluders,false)[0];
     assert.ok(hit&&hit.point.y<Laoshan.floor(px,pz),'hotel wing floats at '+[u,v,hit?.point.y]);
+  }
+  for(const [u,v] of [[15,32],[19.5,3],[-25,8]]){
+    const px=hx+u*c+v*s,pz=hz-u*s+v*c;
+    assert(land.openGround(px,pz,.35),'obstructed hotel garden '+[u,v]);
+    const ray=new T.Raycaster(new T.Vector3(px,10,pz),new T.Vector3(0,1,0),0,50);
+    assert.equal(ray.intersectObjects(land.occluders,false).length,0,'covered hotel garden '+[u,v]);
   }
 }
 // Both stair flights, the ramp and the length of the arcade must be
@@ -323,6 +331,14 @@ walkLine('小渔村',Laoshan.lanes[5].slice(1,4));
 walkLine('新酒店前庭',Laoshan.lanes[14]);
 // 1:1 OSM village streets, ridge steps, footways and the temple approach.
 for(const i of [18,21,27,28,29,32,33,39,41])walkLine('1:1 OSM 路网 '+i,Laoshan.lanes[i]);
+for(const [i,line] of Laoshan.lanes.slice(-6).entries())walkLine('亭台引路 '+i,line);
+for(const [x,z,y] of Laoshan.rests){
+  assert(land.openGround(x,Z(z),.4),'pavilion entrance '+[x,z]);
+  assert(Math.abs(Laoshan.floor(x,Z(z))-y)<.05,'pavilion floor '+[x,z]);
+}
+for(const [x,z] of [[-450.57,-131.22],[20,88]])assert(Laoshan.board(x,Z(z))&&land.openGround(x,Z(z),.4));
+const [,mx,mz]=stops[1].find(s=>s[0]==='月亮亭');
+assert(Math.hypot(mx+247.09,mz-Z(-285.45))<9);
 const [,pierX,pierZ]=stops[1].find(([name])=>name==='北船塘');
 assert.equal(pierX,-405);assert.equal(pierZ,Z(-292));
 assert(Laoshan.board(pierX,pierZ)&&Laoshan.floor(pierX,pierZ)===1.1);

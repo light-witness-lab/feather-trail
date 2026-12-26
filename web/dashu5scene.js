@@ -340,7 +340,8 @@ const Dashu5Scene=(()=>{
       }
     }
     // Continuous ribbons, with shared corners and a fine transverse grid on slopes.
-    for(const {points,width,kind,name} of S.roads){
+    for(const {points,width,kind,name,raised} of S.roads){
+      if(raised)continue;
       const avenue=kind==='avenue';
       if(points[0][1]===-1528)continue;
       const approach=points[0][0]===145&&points[0][1]===-1248;
@@ -367,7 +368,8 @@ const Dashu5Scene=(()=>{
             const r=width*(k*.25-.5),xx=a-r*sin(angle),zz=b+r*cos(angle),q=p.length/3;
             // Keep the paved switchback above unpaved spurs at crossings.
             const lift=avenue?.083:kind==='summit'?.078:surface===detail?.026:.043;
-            const surfaceY=stairs?ground(xx,zz)+(slab?-.11:.046):paving(xx,zz)+lift;
+            const deck=S.lookouts.some(o=>abs(o.x-xx)<3.9&&abs(o.z-zz)<3.9);
+            const surfaceY=deck?ground(xx,zz)+.018:stairs?ground(xx,zz)+(slab?-.11:.046):paving(xx,zz)+lift;
             const underDeck=S.summitDeck(xx,zz,.25)||hypot(xx-stations[5].x,zz-stations[5].z)<5.4;
             p.push(xx,underDeck?min(surfaceY,S.peak-.03):surfaceY,zz);
             uv.push(k/4,(dist+len*j/n)/width);
@@ -734,6 +736,16 @@ const Dashu5Scene=(()=>{
       const x=L.x+cos(a)*r,z=L.z+sin(a)*r;
       box(x,L.y-.01,z,.18,2.4,.18,0x715541);A.water.push([x,L.y+1.2,z]);
     }
+    // Keep the view through the first canopy layers. Use the original
+    // random draws for skipped trunks so later areas retain their trees.
+    function sightline(x,z){
+      if(x< -266||x>99||z< -30||z>95)return false;
+      for(const p of S.lookouts){
+        const u=x-p.x,v=z-p.z,d=u*p.dx+v*p.dz;
+        if(d> -6&&d<135&&abs(u*p.dz-v*p.dx)<6+.28*d)return true;
+      }
+      return false;
+    }
     // Density is independent of phone GPU. The coarse crowns represent
     // whole stands in the distance, replaced by leaf cards along the trail.
     for(let z=S.north;z<S.limit-11;z+=13)for(let x=S.westEdge;x<S.bank(z)-11;x+=13){
@@ -751,7 +763,7 @@ const Dashu5Scene=(()=>{
       if(random()<(h>42?.06:.32))continue;
       // Trim the west service yard, leaving the surrounding canopy intact.
       const b=S.tower.station;
-      const yard=abs(u-b.x)<b.halfX+10&&abs(v-b.z)<b.halfZ+9;
+      const yard=sightline(u,v)||abs(u-b.x)<b.halfX+10&&abs(v-b.z)<b.halfZ+9;
       const tree=grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21,yard,true);
       const edge=S.trail(u,v,true);
       if(!yard&&edge<5)bush(u,h,v,3.9);
@@ -830,6 +842,8 @@ const Dashu5Scene=(()=>{
       return banks.get(id);
     }
     function openView(x,z){
+      if(sightline(x,z))return true;
+      if(x>174&&x<212&&z> -1093&&z< -1043&&S.trail(x,z,true)<2.2)return true;
       return onApron(x,z)||entries.some(e=>hypot(x-e.x,z-e.z)<24)||S.entranceYard?.(x,z)||
         hypot(x+48,z)<32||x> -36&&x<360&&abs(z)<20+(x+47)*.59||
         x>228&&x<590&&abs(z-S.lavaZ(x))<14||S.yard(x,z)||Foothills5.reserved(x-S.zooDx,z-S.zooDz)||
@@ -919,7 +933,8 @@ const Dashu5Scene=(()=>{
           refuge:choices.find(p=>p!==home),branches:choices,size:1,face:1,phase:Math.random()*6.28});
       }
     }
-    for(const {points,width,kind,name} of S.roads){
+    for(const {points,width,kind,name,raised} of S.roads){
+      if(raised)continue;
       const stairs=kind==='steps',bend=kind==='summit';
       if(!(stairs||bend||name==='火山瀑林径'||['north','ring','approach'].includes(kind)))continue;
       for(let i=1;i<points.length;i++){
