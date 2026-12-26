@@ -505,7 +505,7 @@ const FieldMap=(()=>{
     sheet.innerHTML='<div class="mapSurface">'+
       '<canvas id="walkChart" width="720" height="720" aria-label="点选目的地，长按放大微调，放大地图后拖动浏览"></canvas>'+
       '<canvas id="mapLoupe" width="256" height="256" hidden aria-hidden="true"></canvas>'+
-      '<span class="mapScale">'+(Shushan.v5?'1:1 精确对位 · 44 站 / 254 条路网 / 29 个水体':'游戏内尺度改编 · 非现实等比')+'</span></div>'+
+      '<span class="mapScale"></span></div>'+
       '<div class="mapRail"><div class="mapTools">'+
       '<button id="mapSize" title="展开大地图" aria-label="展开大地图" aria-pressed="false">'+icon('open')+'</button>'+
       '<button id="mapStops" aria-haspopup="dialog">选站</button>'+
@@ -761,6 +761,8 @@ const FieldMap=(()=>{
       hint.querySelector('strong').textContent=cam.aboard?'游船航线':'点地图选目的地';
       hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'双指缩放 · 长按精调';
       hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
+      sheet.querySelector('.mapScale').textContent=cam.place===6?'岛区 · © OpenStreetMap contributors':
+        Shushan.v5&&[4,5].includes(cam.place)?'大蜀山 0.75× · © OpenStreetMap contributors':'游戏内尺度改编 · 非现实等比';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
       centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);

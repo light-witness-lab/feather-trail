@@ -32,6 +32,98 @@ const Dashu5Polish=(()=>{
       return g;
     }
 
+    // A single instanced draw per lookout or crossing, culled independently.
+    function kit(name,draw){
+      const parts=[],part=(x,y,z,w,h,d,col,yaw=0,roll=0)=>parts.push([x,y,z,w,h,d,col,yaw,roll]);
+      draw(part);
+      const group=new T.InstancedMesh(new T.BoxGeometry(),lambert({color:0xffffff}),parts.length);
+      const obj=new T.Object3D(),color=new T.Color();
+      parts.forEach(([x,y,z,w,h,d,col,yaw,roll],i)=>{
+        obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,yaw,roll,'YXZ');obj.updateMatrix();
+        group.setMatrixAt(i,obj.matrix);group.setColorAt(i,color.setHex(col));
+      });
+      group.name=name;group.computeBoundingSphere();scene.add(group);
+    }
+    const iron=0x394443,cap=0x946236;
+    kit('北麓林廊 · 三向步阶',part=>{
+      function rail(x,z,u,v,a,b){
+        const len=hypot(u-x,v-z),yaw=Math.atan2(z-v,u-x),roll=Math.atan2(b-a,len);
+        for(const h of [.33,.65,1.03])
+          part((x+u)/2,(a+b)/2+h,(z+v)/2,hypot(len,b-a),.067,h===1.03?.115:.05,h===1.03?cap:iron,yaw,roll);
+        const n=Math.ceil(len/1.5);
+        for(let i=0;i<=n*3;i++){
+          const t=i/(n*3),px=x+(u-x)*t,pz=z+(v-z)*t;
+          if(i%3===0)part(px,a+(b-a)*t+.5,pz,.087,1.08,.087,iron);
+          obstacles.push({x:px,z:pz,r:.105});
+        }
+      }
+      for(const f of S.crossing){
+        const span=(f.u-f.x)/f.count;
+        for(let i=0;i<f.count;i++){
+          const x=f.x+(i+.5)*span,y=f.start+(f.end-f.start)*(i+.5)/f.count+.035;
+          part(x,y-.21,f.z,span+.002,.42,2.42,i%3?0xbcb8a9:0xb1ad9d);
+          part(x+Math.sign(f.start-f.end)*(span*.5-.045),y+.005,f.z,.062,.016,2.24,0x787363);
+        }
+        for(const s of [-1,1])rail(f.x,f.z+1.17*s,f.u,f.z+1.17*s,f.start,f.end);
+      }
+      // Abutments and low planting beds break up the long approach.
+      for(const [x,z] of [[178,-1088],[209,-1088],[205,-1047]]){
+        for(const side of [-1,1])for(let i=0;i<7;i++){
+          const u=x+side*(3.4+.42*i),v=z+1.9*sin(i*1.4);
+          if(S.trail(u,v,true)>1.25)bush(u,ground(u,v),v,.79+.16*(i%4),3,season===0&&i%3===0);
+        }
+      }
+      const h=32.86;
+      part(193.375,h-.17,-1087.79,15.31,.4,2.46,0xaca694);
+      rail(185.72,-1088.96,201.03,-1088.96,h,h);
+      rail(185.72,-1086.62,191.4,-1086.62,h,h);
+      rail(193.74,-1086.62,201.03,-1086.62,h,h);
+      part(192.8,h-.18,-1066.61,2.45,.4,40.09,0x9b998a,.011);
+      for(let i=0;i<95;i++)part(192.59+.0046*i,h+.033,-1086.4+.421*i,2.36,.042,.413,i%3===0?0x956c49:0xa9815c,.011);
+      rail(191.4,-1086.62,191.84,-1046.6,h,h);
+      rail(193.74,-1086.62,194.17,-1048.95,h,h);
+      rail(191.84,-1046.6,194.18,-1046.6,h,h);
+      for(const [x,z] of [[186,-1087.79],[200.7,-1087.79],[192.57,-1087.79],...[0,1,2,3,4,5].map(i=>[192.65+i*.07,-1081+i*6.5])]){
+        const y=ground(x,z)-.52;
+        part(x,(h+y)/2-.2,z,.64,h-y-.38,.64,0x8b8b80);
+        part(x,y+.52,z,1.04,.53,1.04,0x666a61);
+        part(x,h-.51,z,2.18,.28,.69,0x727971);
+      }
+    });
+    for(const p of S.lookouts)kit('山顶眺台 · '+p.bearing+'°',part=>{
+      const {x,z,y,dx,dz}=p,yaw=Math.atan2(dx,dz);
+      const offset=p.bearing===275?1.65:0;
+      const at=(u,v)=>[x+dz*u+dx*(v+offset),z-dx*u+dz*(v+offset)];
+      function piece(u,v,h,w,t,d,col){
+        const [a,b]=at(u,v);part(a,y+h,b,w,t,d,col,yaw);
+      }
+      piece(0,0,-.65,5.88,1.30,4.48,0x766f61);
+      for(let j=0;j<17;j++)piece(0,(j-8)*.265,.032,5.94,.07,.259,[0x976f4e,0xa47e56,0x936844][j%3]);
+      // Keep side entries and both sides of the existing switchback free.
+      for(let i=-2;i<=2;i++){
+        const u=i*1.36,[a,b]=at(u,2.1);
+        if(S.trail(a,b,true)<.06)continue;
+        piece(u,2.1,.56,.12,1.09,.12,iron);
+        piece(u,2.1,1.135,.16,.065,.16,0xd1ac69);
+        obstacles.push({x:a,z:b,r:.14});
+        if(i===-2||S.trail(...at(u-1.36,2.1),true)<.06)continue;
+        for(const h of [.37,.67,1.04])piece(u-.68,2.1,h,1.36,.068,.095,h>1?cap:iron);
+        for(const k of [.34,.68,1.02]){
+          const [x,z]=at(u-k,2.1);obstacles.push({x,z,r:.09});
+        }
+      }
+      for(const side of [1,-1]){
+        const [a,b]=at(2.53*side,-.4);
+        if(S.trail(a,b,true)<1.05)continue;
+        for(const k of [-.16,0,.16])piece(2.53*side+k,-.4,.5,.145,.076,1.82,cap);
+        for(const k of [-1,.2])piece(2.53*side,k,.26,.42,.45,.23,iron);
+        for(const k of [-1,-.4,.2]){
+          const [x,z]=at(2.53*side,k);obstacles.push({x,z,r:.26});
+        }
+        break;
+      }
+    });
+
     // ── 1. 山顶观景小广场 ─────────────────────────────────────────────
     {
       const st=stations[5],cx=st.x,cz=st.z,cy=ground(cx,cz);

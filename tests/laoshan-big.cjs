@@ -240,17 +240,47 @@ for(const side of [-1,1]){
 }
 for(let d=60;d<=80;d++)assert(Math.abs(checkCourt(0,d,d===78)-7.92)<.001);
 assert(!land.openGround(...courtPoint(0,56.35),.24),'walked through raised podium');
+// Enter straight from the upper drop-off, descend between the galleries
+// and continue under the guest wing to the open courtyard. Check the
+// rendered surface and head clearance as well as the navigation height.
+for(const r of [-2,0,2]){
+  let previous=checkCourt(r,50);
+  for(let i=1;i<=290;i++){
+    const d=50-i*.2,y=checkCourt(r,d);
+    assert(previous>=y-1e-6&&previous-y<.07,'lobby discontinuity '+[r,d,y]);
+    previous=y;
+  }
+  assert(Math.abs(previous-8.5)<.001);
+}
+for(const d of [46,44,40,32.5,25,16,4])checkCourt(0,d,true);
+for(const start of [26,33.5])for(let i=0;i<12;i++)checkCourt(0,start+(i+.5)*5.5/12,true);
+for(const d of [48,45,42,39,36,33,30,27,24,20,16,12,8,4,1,-2,-5]){
+  const [x,z]=courtPoint(0,d),y=Laoshan.floor(x,z);
+  const ray=new T.Raycaster(new T.Vector3(x,y+.18,z),new T.Vector3(0,1,0),0,1.9);
+  assert.equal(ray.intersectObjects(land.occluders,false).length,0,'blocked lobby clearance '+d);
+}
+for(const side of [-1,1]){
+  assert(!land.openGround(...courtPoint(side*4,31),.24),'walked through stair rail');
+  assert(!land.openGround(...courtPoint(side*8,44.6),.24),'walked through closed wall');
+}
 // The 1:1 shelf is 8.5 m while the old hotel storeys stood on the 14 m
 // terrace: the wing plinths used to hang 4.64 m in the air. The underside
-// of all six wings must now be buried in the terrain.
+// of all seven wings must now be buried in the terrain.
 {
   const hx=Laoshan.hotel.x,hz=Laoshan.hotel.z,dx=Laoshan.courtView[0]-hx,dz=Laoshan.courtView[1]-hz;
   const hc=(-22*dx-79*dz)/(22*22+79*79),hs=(-79*dx+22*dz)/(22*22+79*79);
-  for(const [u,v] of [[-8,-35],[-70,-29],[59,-14],[-30,9],[47,22],[-25,38]]){
-    const px=hx+u*hc+v*hs,pz=hz-u*hs+v*hc;
+  const c=hc,s=hs;
+  for(const [u,v] of [[-8,-14],[-71,-2],[76,-16],[-37,27],[65,23],[11,49],[23,-32.75]]){
+    const px=hx+u*c+v*s,pz=hz-u*s+v*c;
     const ray=new T.Raycaster(new T.Vector3(px,0,pz),new T.Vector3(0,1,0),0,80);
     const hit=ray.intersectObjects(land.occluders,false)[0];
     assert.ok(hit&&hit.point.y<Laoshan.floor(px,pz),'hotel wing floats at '+[u,v,hit?.point.y]);
+  }
+  for(const [u,v] of [[15,32],[19.5,3],[-25,8]]){
+    const px=hx+u*c+v*s,pz=hz-u*s+v*c;
+    assert(land.openGround(px,pz,.35),'obstructed hotel garden '+[u,v]);
+    const ray=new T.Raycaster(new T.Vector3(px,10,pz),new T.Vector3(0,1,0),0,50);
+    assert.equal(ray.intersectObjects(land.occluders,false).length,0,'covered hotel garden '+[u,v]);
   }
 }
 // Both stair flights, the ramp and the length of the arcade must be
@@ -323,6 +353,14 @@ walkLine('小渔村',Laoshan.lanes[5].slice(1,4));
 walkLine('新酒店前庭',Laoshan.lanes[14]);
 // 1:1 OSM village streets, ridge steps, footways and the temple approach.
 for(const i of [18,21,27,28,29,32,33,39,41])walkLine('1:1 OSM 路网 '+i,Laoshan.lanes[i]);
+for(const [i,line] of Laoshan.lanes.slice(-6).entries())walkLine('亭台引路 '+i,line);
+for(const [x,z,y] of Laoshan.rests){
+  assert(land.openGround(x,Z(z),.4),'pavilion entrance '+[x,z]);
+  assert(Math.abs(Laoshan.floor(x,Z(z))-y)<.05,'pavilion floor '+[x,z]);
+}
+for(const [x,z] of [[-450.57,-131.22],[20,88]])assert(Laoshan.board(x,Z(z))&&land.openGround(x,Z(z),.4));
+const [,mx,mz]=stops[1].find(s=>s[0]==='月亮亭');
+assert(Math.hypot(mx+247.09,mz-Z(-285.45))<9);
 const [,pierX,pierZ]=stops[1].find(([name])=>name==='北船塘');
 assert.equal(pierX,-405);assert.equal(pierZ,Z(-292));
 assert(Laoshan.board(pierX,pierZ)&&Laoshan.floor(pierX,pierZ)===1.1);
