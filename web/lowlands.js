@@ -357,7 +357,7 @@ const Lowlands=(()=>{
         for(const u of [-1,1])stick(new V(x+u*w*.42,y,z+s*d/2),new V(x+u*w*.42,y+rise,z),.096);
       }
       box(x,y+rise+.06,z,w+.4,.19,.23,c);
-      for(let k=-w/2;k<w/2;k+=.26)for(const s of [-1,1])
+      for(let k=-w/2;k<w/2;k+=id===7?.39:.26)for(const s of [-1,1])
         stick(new V(x+k,y+.064,z+s*d*.5),new V(x+k,y+rise+.08,z),.043,0x515456);
     }
     function shelter(x,z,w=6,d=5){
@@ -375,13 +375,20 @@ const Lowlands=(()=>{
       roof(x,z,3,w,d,tile);
     }
     function lodge(x,z,w,c){
-      box(x,1.55,z,w,3.1,4,c);
+      if(id===7){
+        add('plaster',x,1.38,z,w,3.44,4,c);
+        add('gable',x,3.1,z,w-.06,2*(w+1)*.21,4.02,c);
+      }else box(x,1.55,z,w,3.1,4,c);
       roof(x,z,3.1,w+1,5,tile);
       for(const s of [-1,1]){
         box(x,.25,z+s*2,w,.5,.14,0x766d59);
         box(x,1.13,z+s*2.04,1.18,2.26,.16,wood);
         for(const side of [-1,1]){
           const a=x+side*w*.31;
+          if(id===7){
+            add('pane',a,1.67,z+s*2.065,1.26,1.3,.1,0x364650);
+            continue;
+          }
           box(a,1.67,z+s*2.065,1.26,1.3,.1,0x212b2d);
           for(let k=-2;k<=2;k++)box(a+k*.29,1.67,z+s*2.14,.05,1.31,.06,trim);
           for(let k=-1;k<=1;k++)box(a,1.67+k*.61,z+s*2.14,1.27,.06,.06,trim);
@@ -468,14 +475,16 @@ const Lowlands=(()=>{
       const r=.023*h+.037;
       // Use crossed seasonal crowns for the extended riparian belts.
       if(grove==='woods'||grove==='orchard'){
-        const orchard=grove==='orchard',w=h*(orchard?1.01:.94);
-        add(id===7?'trunk':'beam',x,h*.23,z,r*1.5,h*.91,r*1.5,0x5a4029);
+        const orchard=grove==='orchard',wild=id===7&&!orchard;
+        const lean=wild?.104*sin(x*1.53-z*.69):0,w=h*(orchard?1.01:.94)+(wild?h*.14*cos(z*.81+x):0);
+        add(id===7?'trunk':'beam',x-lean*h*.23,h*.23,z,r*1.5,h*.91,r*1.5,
+          lean>.05?0x51432f:lean<-.05?0x493c2e:0x5a4029,0,0,lean);
         obstacles.push({x,z,r,crown:w});
         // Three intersecting crowns, including a high-angle card visible
         // from the pagoda and hill. No per-frame billboard rotations.
         for(let k=0;k<3;k++){
           const a=x+k*2.09;
-          add('spray',x+w*.086*cos(a),h*(k===2?.83:.64),z+w*.086*sin(a),
+          add('spray',x-lean*h*.61+w*.086*cos(a),h*(k===2?.83:.64),z+w*.086*sin(a),
             w,w*(orchard?.81:.96),1,tint,a,k===2?-1.02:k?.38:-.24);
         }
         return;
@@ -492,8 +501,11 @@ const Lowlands=(()=>{
       const foot=new V(x,-.06,z),fork=new V(x+.22,h*.43,z-.19);
       stick(foot,fork,r,0x5a3927,id===7?'stem':'pole');obstacles.push({x,z,r,bark:[x+.14,h*.28+base,z-.12,r*.92]});
       for(let j=0;j<7;j++){
-        const a=j*2.4+x,k=h*(j===0?.04:.19+.13*sin(a*1.3));
-        const tip=new V(x+k*cos(a),h*(j===0?1:.67+.22*cos(a)),z+k*sin(a));
+        // Preserve the trunk and bark seats. Vary only the tips of the
+        // riparian trees, with a stable bearing even after a season change.
+        const phase=id===7?sin(z*.7+x*.23+j*7.8):0;
+        const a=j*2.4+x+.56*phase,k=h*(j===0?.04:.19+.13*sin(a*1.3));
+        const tip=new V(x+k*cos(a),h*(j===0?1:.67+.22*cos(a)+.06*phase),z+k*sin(a));
         if(id===7)stick(fork,tip,.096,0x5c412c,"beam");
         else stick(fork,tip,.058,0x5c412c);
         tip.y+=base;crowns.push([tip,tint,h*.48,a]);

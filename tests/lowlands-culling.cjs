@@ -35,15 +35,19 @@ function checkGround(scene,land,id){
   return patches;
 }
 
-for(const [id,instances,obstacles] of [[7,19453,8084],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
+for(const [id,instances,obstacles] of [[7,17582,8129],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);
   const ground=id===3?[]:checkGround(scene,land,id);
   const mat=land.occluders.find(o=>o.isInstancedMesh&&o.geometry.parameters?.radiusTop===.82).material;
   const solids=land.occluders.filter(o=>o.isInstancedMesh&&o.material===mat);
-  let coverDisposed=false,pavingDisposed=false,walkSegments=0;
+  let coverDisposed=false,pavingDisposed=false,shoreDisposed=false,walkSegments=0;
   if(id===7){
+    const maps=scene.children.map(o=>o.material?.uniforms?.shore?.value).filter(Boolean);
+    assert.ok(maps.length>=3&&new Set(maps).size===1,'share shoreline mask across river and canal');
+    assert.deepEqual([maps[0].image.width,maps[0].image.height],[512,512]);
+    maps[0].addEventListener('dispose',()=>{shoreDisposed=true});
     const shader={uniforms:{},fragmentShader:'#include <map_fragment>'};
     ground[0].material.onBeforeCompile(shader);
     const cover=shader.uniforms.valleyCover.value;
@@ -127,5 +131,5 @@ for(const [id,instances,obstacles] of [[7,19453,8084],[2,5549,707],[3,2650+Trail
   }
   console.log('PASS lowland',id,{views:stats.length,full,averageTriangles:average(1),averageCells:average(0)});
   land.dispose();
-  if(id===7)assert.ok(coverDisposed&&pavingDisposed,'release farm and pavement textures on change of map');
+  if(id===7)assert.ok(coverDisposed&&pavingDisposed&&shoreDisposed,'release farm, shore and pavement textures on change of map');
 }

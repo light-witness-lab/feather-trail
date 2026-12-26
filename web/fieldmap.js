@@ -40,20 +40,23 @@ const FieldMap=(()=>{
   const pz=z=>heng()?(z-hengTop())*hengScale():bounds()?lowOff()[1]+(z-top())*lowScale():(z-shushanTop)*shushanScale;
   const stops=id=>Trail.parks[id]?.stations||
     (Shushan.westBound()===-64?Shushan.stations.slice(0,20):Shushan.stations);
-  function lowland(plan){
-    layer=document.createElement('canvas');layer.width=layer.height=size;
-    const g=layer.getContext('2d'),lake=place===3,marsh=place===2,sc=lowScale(),b=bounds();
+  const hengMajor=[17,1,6,5,3,4,11,15];
+  function lowland(plan,context=null,factor=1){
+    if(!context){
+      layer=document.createElement('canvas');layer.width=layer.height=size;
+    }
+    const g=context||layer.getContext('2d'),lake=place===3,marsh=place===2,sc=lowScale(),b=bounds();
     g.fillStyle=lake?'#61442e':'#344c32';g.fillRect(0,0,size,size);
     let seed=981;
     const rnd=()=>(seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
     const line=(points,w,color)=>{
       g.beginPath();for(const [x,z] of points)g.lineTo(px(x),pz(z));
-      g.lineWidth=w;g.strokeStyle=color;g.stroke();
+      g.lineWidth=w/Math.sqrt(factor);g.strokeStyle=color;g.stroke();
     };
     const route=points=>{line(points,place===7?12:sc*2.65,'#392917');line(points,place===7?7:sc*1.55,'#e4c38b')};
     const samples=(a,b,f)=>Array.from({length:Math.ceil(b-a)+1},(_,i)=>f(a+i));
     const lakeBlue='#285968';
-    if(place===7)Heng.chart({g,line,route,samples,px,pz});
+    if(place===7)Heng.chart({g,line,route,samples,px,pz,dots:false});
     else if(place<2){
       const grove=!place&&TrailGS.active;
       g.fillStyle='#172f29';g.fillRect(0,0,size,size);
@@ -328,14 +331,26 @@ const FieldMap=(()=>{
   // Align touch targets with the actual lettering, including labels moved
   // away from a dense cluster. Layout and text rasterisation run once per map.
   let labels=null;
+  function canalDots(g,dots,factor=1,left=0,top=0){
+    for(const {x,y,i,s} of dots){
+      const a=left+x*factor,b=top+y*factor;
+      if(a<0||a>size||b<0||b>size)continue;
+      const key=hengMajor.includes(i)||s===Waypoint.goal;
+      g.beginPath();g.arc(a,b,key?8:factor<2?3.5:6,0,2*Math.PI);
+      g.fillStyle=key?'#1c362f':'#fff2c9';g.fill();
+      g.lineWidth=key?3:2;g.strokeStyle=key?'#f9d18b':'#193225';g.stroke();
+    }
+  }
   function makeLabels(){
     const overlay=document.createElement('canvas');
     overlay.width=overlay.height=size;
     const g=overlay.getContext('2d');
-    g.font=!Trail.parks[place]&&Shushan.big?'bold 17px sans-serif':'bold 23px sans-serif';g.textAlign='center';g.textBaseline='middle';
-    const dots=stops(place).map((s,i)=>({s,x:px(s.x),y:pz(s.z),shift:s.offset||offsets[i]}));
+    g.font=heng()?'bold 28px sans-serif':!Trail.parks[place]&&Shushan.big?'bold 17px sans-serif':'bold 23px sans-serif';g.textAlign='center';g.textBaseline='middle';
+    const dots=stops(place).map((s,i)=>({s,i,x:px(s.x),y:pz(s.z),shift:s.offset||offsets[i]}));
     const boxes=[];
-    for(const {s,x,y,shift:[dx,dy]} of dots){
+    if(heng())canalDots(g,dots);
+    for(const {s,i,x,y,shift:[dx,dy]} of dots){
+      if(heng()&&!hengMajor.includes(i))continue;
       const w=g.measureText(s.name).width/2;
       let best=Infinity,box;
       // Keep each hand-placed label as close as possible to its dot.
@@ -344,8 +359,9 @@ const FieldMap=(()=>{
         const ty=clamp(y+dy-8+r*Math.sin(i*Math.PI/6),22,size-22);
         let cost=r+Math.hypot(tx-x,ty-y)*.55;
         if(cost>=best)continue;
-        if(boxes.some(b=>Math.abs(b.tx-tx)<b.w+w+10&&Math.abs(b.ty-ty)<32))cost+=1000;
+        if(boxes.some(b=>Math.abs(b.tx-tx)<b.w+w+10&&Math.abs(b.ty-ty)<(heng()?41:32)))cost+=1000;
         if(dots.some(d=>Math.abs(d.x-tx)<w+9&&Math.abs(d.y-ty)<22))cost+=250;
+        if(heng()&&(tx+w>582&&ty>583||ty>670))cost+=1000;
         if(cost<best){best=cost;box={s,x,y,tx,ty,w}}
       }
       boxes.push(box);
@@ -360,6 +376,8 @@ const FieldMap=(()=>{
     for(const {s,tx,ty} of boxes){
       g.strokeText(s.name,tx,ty);g.fillText(s.name,tx,ty);
     }
+    // Unlabelled stops remain selectable by dot and through the full list.
+    if(heng())for(const d of dots)if(!hengMajor.includes(d.i))boxes.push({...d,tx:Infinity,ty:Infinity,w:0});
     return {overlay,boxes};
   }
   function draw(canvas,cam,big){
@@ -380,6 +398,10 @@ const FieldMap=(()=>{
       // Scale the whole cached square, including any letterboxing, about
       // the player. Its world-space west edge is not necessarily pixel 0.
       g.drawImage(layer,360-px(cam.x)*zoom,360-pz(cam.z)*zoom,size*zoom,size*zoom);
+      if(heng())for(const s of plan.stations){
+        g.beginPath();g.arc(sx(s.x),sz(s.z),23,0,2*Math.PI);
+        g.fillStyle='#253631';g.fill();g.lineWidth=7;g.strokeStyle='#ffdc91';g.stroke();
+      }
     }else g.drawImage(layer,0,0);
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';
     g.fillText('N',big?656:355,big?66:95);
@@ -446,7 +468,7 @@ const FieldMap=(()=>{
   }
   function open(cam){
     const plan=Trail.parks[cam.place],stations=stops(cam.place);
-    const title=(Shushan.v5?'大蜀山 5.0':plan?.title||'大蜀山')+' · 选站';
+    const title=(plan?.title||(Shushan.v5?'大蜀山 5.0':'大蜀山'))+' · 选站';
     panel(title,'点地名或地图选位置',
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas>'+
       '<div class="stopPicker"><input id="findStop" type="search" placeholder="搜索站名" aria-label="搜索站名" autocomplete="off">'+
@@ -541,12 +563,13 @@ const FieldMap=(()=>{
     source.width=source.height=size;
     const levels=[1,1.5,2.25,3.5,5,7,10];
     const mountain=()=>[4,5].includes(cam.place)&&Shushan.big;
-    const maxLevel=()=>mountain()?levels.length-1:3;
+    const detailMap=()=>mountain()||cam.place===7;
+    const maxLevel=()=>detailMap()?levels.length-1:3;
     let factor=1,pinch=null,targets,cacheKey='';
     const major=[22,23,24,29,36,5,1,21,2,25,7,30,8,0,13];
     // Cache only the visible square. Text stays screen-sized even at 10x.
     // Keep the hit rectangles in original map space, shared with long-press.
-    function mountainLayer(x,z){
+    function detailLayer(x,z){
       const width=chart.clientWidth||360;
       const key=[x,z,factor,width,place,Waypoint.revision].join('/');
       if(key===cacheKey)return;
@@ -554,20 +577,25 @@ const FieldMap=(()=>{
       const c=source.getContext('2d'),left=size*(.5-x*factor),top=size*(.5-z*factor);
       c.setTransform(factor,0,0,factor,left,top);
       if(factor===1)c.drawImage(layer,0,0);
+      else if(heng())lowland(Heng.plan,c,factor);
       else massif(c,factor);
       c.setTransform(1,0,0,1,0,0);
       const font=clamp(12*size/width,17,30);
       c.font='bold '+font+'px sans-serif';c.textBaseline='middle';c.textAlign='center';
-      const dots=Shushan.stations.map((s,i)=>({s,i,x:px(s.x),y:pz(s.z)}));
+      const sites=heng()?Heng.plan.stations:Shushan.stations;
+      const overview=heng()?hengMajor:major;
+      const dots=sites.map((s,i)=>({s,i,x:px(s.x),y:pz(s.z)}));
+      if(heng())canalDots(c,dots,factor,left,top);
       targets=dots.map(d=>({...d,tx:Infinity,ty:Infinity,w:0}));
-      const used=[],priority=[Shushan.stations.indexOf(Waypoint.goal),...major,...dots.keys()];
+      const used=[],priority=[sites.indexOf(Waypoint.goal),...overview,...dots.keys()];
       for(const i of new Set(priority)){
-        if(i<0||factor<1.42&&!major.includes(i)&&dots[i].s!==Waypoint.goal)continue;
+        if(!dots[i]||factor<1.42&&!overview.includes(i)&&dots[i].s!==Waypoint.goal)continue;
         const d=dots[i],a=left+d.x*factor,b=top+d.y*factor;
         if(a<0||b<0||a>size||b>size)continue;
         const name=d.s.name,w=c.measureText(name).width/2,h=font*.72;
         for(const [u,v] of [[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,1],[1,1],[-1,-1],[0,-2],[0,2]]){
           const tx=a+u*(w+12),ty=b+v*(h+10);
+          if(heng()&&ty-h<70)continue;
           if(tx<w+6||tx>size-w-6||ty<h+6||ty>size-h-6||tx+w>size-148&&ty+h>size-64||tx+w>size-58&&ty-h<56)continue;
           if(used.some(p=>Math.abs(p.tx-tx)<p.w+w+10&&Math.abs(p.ty-ty)<2*h+6))continue;
           if(dots.some(p=>Math.abs(left+p.x*factor-tx)<w+7&&Math.abs(top+p.y*factor-ty)<h+6))continue;
@@ -584,8 +612,8 @@ const FieldMap=(()=>{
       c.strokeStyle='#102c25';c.lineWidth=6;c.fillStyle='#fff2c4';
       for(const {tx,ty,name} of used){c.strokeText(name,tx,ty);c.fillText(name,tx,ty)}
     }
-    function liveMountain(x,z){
-      mountainLayer(x,z);
+    function drawDetail(x,z){
+      detailLayer(x,z);
       g.drawImage(source,0,0);
       const sx=u=>360+(px(u)-x*size)*factor,sz=v=>360+(pz(v)-z*size)*factor;
       Waypoint.draw(g,sx,sz,true,1,null);
@@ -593,7 +621,8 @@ const FieldMap=(()=>{
       g.save();g.translate(sx(cam.x),sz(cam.z));g.rotate(cam.yaw);
       g.fillStyle='#ffed97';g.strokeStyle='#10271d';g.lineWidth=4;
       g.beginPath();g.moveTo(0,-18);g.lineTo(12,12);g.lineTo(0,7);g.lineTo(-12,12);g.closePath();g.stroke();g.fill();g.restore();
-      const metres=[500,250,200,100,50,25].find(m=>m*shushanScale*factor<125),bar=metres*shushanScale*factor;
+      const scale=(heng()?hengScale():shushanScale)*factor;
+      const metres=[500,250,200,100,50,25,20,10].find(m=>m*scale<125),bar=metres*scale;
       g.fillStyle='#0e261edb';g.fillRect(574,656,146,64);g.fillRect(662,0,58,56);
       g.fillStyle='#ffefc0';g.font='bold 23px sans-serif';g.textAlign='center';
       g.fillText('N',691,37);g.fillText(metres+' m',647,686);g.fillRect(647-bar/2,698,bar,3);
@@ -607,12 +636,12 @@ const FieldMap=(()=>{
       const island=cam.place===6;
       let here;
       if(island)here=Ferry.overview(source);
-      else{if(!mountain()||place!==cam.place||!layer)draw(source,cam,true);here=[px(cam.x)/size,pz(cam.z)/size]}
+      else{if(!detailMap()||place!==cam.place||!layer)draw(source,cam,true);here=[px(cam.x)/size,pz(cam.z)/size]}
       const span=1/factor,bound=n=>clamp(n,span/2,1-span/2);
       // Do not let follow mode move a point out from under a held finger.
       const [x,z]=drag&&!drag.pan?drag.view:(centre||here).map(bound);
       view=[x,z];
-      if(mountain()){liveMountain(x,z);return}
+      if(detailMap()){drawDetail(x,z);return}
       targets=null;cacheKey='';
       g.drawImage(source,(x-span/2)*size,(z-span/2)*size,span*size,span*size,0,0,size,size);
     }

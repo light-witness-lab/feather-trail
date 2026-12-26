@@ -9,8 +9,9 @@ const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const sources=['fishing','lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
+const hengContext={THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}};
 const Heng=vm.runInNewContext(sources.replace('return {plan,chart,',
-  'return {hamlets,cottage,fields,paths:[EAST_CANAL,EAST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',{THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}});
+  'return {hamlets,cottage,fields,paths:[EAST_CANAL,EAST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',hengContext);
 const scene=new T.Scene(),land=Heng.create(scene,images);scene.updateMatrixWorld(true);
 // The 2.0 shoreline formula (before the river was widened) for before/after checks.
 const oldBank=z=>z<7?19.7+Math.sin(z*.16)*1.2+Math.cos(z*.27)*.62:z<=22?21:21+Math.min(10,(z-22)*.42)+2*Math.sin((z-22)*.19);
@@ -423,10 +424,9 @@ for(const f of land.lakeLife.fish)for(const t of [0,2.5,5,7.5]){
   assert.ok(Heng.lakeD(x,z)<.96,'fish leaves the lake');
 }
 for(const p of land.lakeLife.feeding.posts)assert.ok(Heng.birds(0).includes(p),'stake missing from kingfisher route');
-let fishMesh=null,padMesh=null;
-scene.traverse(o=>{
-  if(o.isInstancedMesh){if(o.count===land.lakeLife.fish.length)fishMesh=o;if(o.count===land.lakeLife.pads.length)padMesh=o}
-});
+const fishMesh=scene.getObjectByName('heng-fish'),padMesh=scene.getObjectByName('heng-pads');
+assert.equal(fishMesh.count,land.lakeLife.fish.length);
+assert.equal(padMesh.count,land.lakeLife.pads.length);
 assert.ok(fishMesh&&padMesh,'lake life meshes are not in the scene');
 let stakes=0;
 scene.traverse(o=>{if(o.isMesh&&o.geometry?.type==='CylinderGeometry'&&o.geometry.parameters.height===2.4)stakes++});
@@ -472,6 +472,58 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
   const sim=['catalog','wildlife','shushan'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
   const {Shushan,Wildlife,Catalog}=vm.runInNewContext(sim+'\n;({Shushan,Wildlife,Catalog})',
     {THREE:T,document,matchMedia:()=>({matches:false}),Math,Trail:{water:-.27}});
+  hengContext.Shushan=Shushan;
+  // Confirm the actual flock retains the perch references consumed by
+  // Fishing.grounds. Never target fish from the higher, southern lake.
+  const basin=land.lakeLife.basins[0],seen=new Set();
+  const canalRails=timber.filter(m=>m.boundingBox.min.z< -188);
+  for(const bird of Heng.entryBirds(()=>.33)){
+    if(bird.waterside){
+      assert.ok(basin.feeding.posts.includes(bird.home)&&basin.feeding.posts.includes(bird.refuge));
+      continue;
+    }
+    if(bird.home.layer!=='towpath')continue;
+    for(const point of bird.branches){
+      const [x,y,z]=point;
+      assert.ok(!seen.has(z));seen.add(z);
+      const hit=new T.Raycaster(new T.Vector3(x,y+.015,z),down,0,.035).intersectObjects(canalRails,false)[0];
+      assert.ok(hit&&Math.abs(hit.point.y-y)<.002,'unsupported canal bird '+point);
+    }
+  }
+  assert.ok(seen.size>35);
+  for(const f of basin.fish)for(let i=0;i<16;i++){
+    const a=i*Math.PI/8;
+    assert.ok(basin.feeding.wet(f.cx+Math.cos(a)*f.r,f.cz+Math.sin(a)*f.r*f.flat));
+  }
+  const [x,y,z]=basin.feeding.posts[0];
+  land.lakeLife.update(1,{position:{x,y,z}});
+  assert.equal(land.lakeLife.fishMesh.name,'heng-minnows');
+  assert.ok(!fishMesh.visible);
+  land.lakeLife.update(2,{position:{x:0,y:8,z:110}});
+  assert.equal(land.lakeLife.fishMesh,fishMesh);
+  assert.ok(!scene.getObjectByName('heng-minnows').visible);
+  // Test every alternative landing branch against real rail geometry.
+  {
+    let state=721052,visits=0;
+    const random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+    const rails=timber.filter(m=>m.boundingBox.min.x<63&&m.boundingBox.max.x>3&&m.boundingBox.min.z<24&&m.boundingBox.max.z>16);
+    for(let i=0;i<5000;i++){
+      for(const bird of Heng.entryBirds(random)){
+        if(bird.home.layer!=='dam')continue;
+        visits++;
+        assert.ok(bird.branches.includes(bird.home)&&bird.branches.includes(bird.refuge));
+        for(const [x,y,z] of bird.branches){
+          assert.ok(x>5.4&&x<12.38||x>=21&&x<29||x>=49&&x<57);
+          if(i<40){
+            const hit=new T.Raycaster(new T.Vector3(x,y+.016,z),down,0,.04).intersectObjects(rails,false)[0];
+            assert.ok(hit&&Math.abs(hit.point.y-y)<.002,'unsupported rail bird '+[x,y,z]);
+          }
+        }
+      }
+    }
+    assert.ok(visits>5000);
+    console.log('PASS 5000 dam visits',visits*5,'perch positions');
+  }
   assert.equal(Catalog[273].name,'鹊鸲');
   assert.ok(Wildlife.riverVisitor(273));
   let seed=7319;

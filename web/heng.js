@@ -224,6 +224,11 @@ const Heng=(()=>{
   const PIER_Y=6.45,BRIDGE_Y=6.45,GATE_Y=6.6;
   const railZ=3.8;
   const faceWest=mainFace.x-mainFace.width/2,faceEast=faceWest+mainFace.width;
+  // Keep perch generation and the two split handrails on the same extents.
+  // The gaps lead onto the towpath and the footbridge to the pavilion.
+  const damRails=[[faceEast,12.78,20+railZ],[15.22,70.4,20+railZ],
+    [faceEast,40.8,20-railZ],[51.6,70.4,20-railZ]];
+  const railHeight=1.08;
   const overfall=(x,z)=>x>faceWest&&x<faceEast&&z>=9&&z<=19.5;
   // Always overtopped. The pool rolls over a rounded lip and the sheet
   // runs down to the apron, separate from the small controllable sluice.
@@ -625,14 +630,14 @@ const Heng=(()=>{
     [-295,-645,36,108,.25],[-377,-795,43,125,.29],[-450,-941,18,74,.36],
     [-233,-772,15,61,.12],[-362,-612,11,52,-.13]
   ];
-  // Long sand tongues have a blunt head and a sinuous downstream tail.
-  // Keep the central feeding surface flat and bend the outer edge only.
+  // The same broken outline drives the chart, shoreline wash and mesh.
+  // Distortion increases towards the tips. Leave the feeding lane level.
   function barPoint([x,z,w,d,k],a,r){
-    const t=sin(a),long=z< -70&&d>=17;
-    const wave=long?(.11*sin(a*3+x)+.07*cos(a*5+z)+.035*sin(a*9+x))*r:0;
-    const v=d*t*r*(1+wave);
-    const bend=long?.31*t*t*sin(x+t*3.7)*r*r:0;
-    return [x+k*v+w*(cos(a)*r*(1+wave+(long?.18*t:0))+bend),z+v];
+    const t=sin(a),u=cos(a),seed=x*.38+z*.64;
+    const wave=.115*sin(3*a+seed)+.075*cos(5*a+x)+.052*sin(8*a+z);
+    const v=d*t*r*(1+r*(wave*.68-.075*t));
+    const bend=.24*t*t*sin(seed+t*2.85)*r*r;
+    return [x+k*v+w*(u*r*(1+r*(wave+.19*t))+bend),z+v];
   }
   function barY(x,z,r2=.39){
     if(z<bounds.z0||z>=0||x< -503||x>30)return null;
@@ -829,7 +834,7 @@ const Heng=(()=>{
     // existing ground texture and be culled independently from the dam.
     const barStart=pos.length;
     for(const bar of bars){
-      const [x,z,,d]=bar,sand=z< -70&&d>=17,n=sand?32:12;
+      const [x,z,w,d]=bar,sand=z< -70&&d>=17,n=sand?32:17;
       const vertex=(i,r,h)=>{
         const a=i*2*PI/n,[px,pz]=barPoint(bar,a,r);
         return [px,h,pz];
@@ -839,9 +844,9 @@ const Heng=(()=>{
       const emit=pt=>{
         const [px,h,pz]=pt;
         const patch=sin(px*.17+z)+.68*cos(pz*.11+px*.05)+.36*cos(px*.53+pz*.08);
-        color.setHex(h<0?0xaa9473:sand?0xf1d496:0xbcaa80);
+        color.setHex(h<0?0x776753:sand?0xd8c18f:0xa08e70);
         if(h>0){
-          const veg=sand&&d>36&&h>.02?.78+.16*cos(px*.09+pz*.08):0;
+          const veg=sand&&d>36&&h>.02?.67+.2*cos(px*.09+pz*.08):0;
           color.lerp(grassTone,max(veg,blend((patch+(sand?.1:.6))/1.6)));
         }
         pos.push(...pt);
@@ -856,6 +861,15 @@ const Heng=(()=>{
           const u=vertex(i,.82,.004),v=vertex(i+1,.82,.004);
           for(const point of [centre,a,b,a,u,v,a,v,b,u,e,c,u,c,v])emit(point);
         }else for(const point of [centre,a,b,a,e,c,a,c,b])emit(point);
+      }
+      // Small clusters at the dry edge, outside the central hopping lane.
+      if(z> -145&&w>=3){
+        const offset=rand()*6.28;
+        for(let j=0;j<4;j++){
+          const [u,v]=barPoint(bar,offset+j*.31,.59+rand()*.13);
+          const r=.11+rand()*.27;
+          piece(stone,u,-.065,v,r*1.4,r*.67,r*.85,palette[j],rand()*6.28);
+        }
       }
     }
     cube.dispose();stone.dispose();
@@ -1078,7 +1092,7 @@ const Heng=(()=>{
       const s=shoals[rng()<.5?0:1];
       return [s.x+rand(-.42,.42)*s.width,feedWater+.015,s.z];
     };
-    const rail=()=>[rand(24.8,38.2),crest+1.08,20-railZ];
+    const rail=()=>[rand(24.8,38.2),crest+railHeight,damRails[2][2]];
     const far=()=>[rand(57,73),rand(17,23),rand(-124,-107)];
     const watch=rng()<.24;
     let seat=watch?rail():channel(),next=0,attempt=0,hit=false,state='waiting',last=-1;
@@ -1143,6 +1157,23 @@ const Heng=(()=>{
   // Per outing, not per frame or station change. Both banks and the
   // housing court can be empty. Birds that do visit get independent
   // clocks, cover in real trees, and a new landing point after each flight.
+  // Share the post spacing with the mesh. Keep each small flock on its
+  // own span so a startled bird can never land inside another's perch.
+  const canalTop=.93,railGauge=.095;
+  const panelCount=(a,b)=>Math.ceil((b-a)/(a< -155?4.3:2.6));
+  const vergeSeats=[];
+  for(const start of [-643,-526,-413,-300,-235]){
+    const end=bend[bend.findIndex(p=>p[0]===start)+1][0];
+    const n=panelCount(start,end);
+    vergeSeats.push(Array.from({length:n},(_,i)=>{
+      const z=start+(i+.5)*(end-start)/n;
+      return Object.assign([spine(z)+4.78,crest+canalTop+railGauge/2,z],{layer:'towpath'});
+    }));
+  }
+  // Two fishing beats in the lower canal. Keep these stakes separate from
+  // the free-ranging birds' random perches. One kingfisher owns both seats.
+  const beats=[-570,-354].map(z=>[0,13].map((d,i)=>
+    [spine(z+d)+14+i*2,feedWater+1.16+i*.19,z+d]));
   // Reuse the portal ridge tiles, canal rail and dam parapet dimensions.
   function entryBirds(rng=Math.random){
     const contacts=[],gx=spine(archZ);
@@ -1158,14 +1189,28 @@ const Heng=(()=>{
     const flock=Shushan.entranceFlock(plan.stations.indexOf(approach),approach,contacts,
       ()=>crest+.024,(x,z)=>abs(x-spine(z))<2.14&&walkable(x,z),1,rng);
     for(const a of flock)a.west=true;
-    for(const [start,side] of [[3,1],[21,-1],[49,1]]){
+    for(const [rail,start] of [[damRails[0],faceEast],[damRails[2],21],[damRails[1],49]]){
       if(rng()>.46)continue;
+      const [left,right,z]=rail,lo=max(left+.48,start),hi=min(right-.48,lo+7.9);
+      // Reserve a small margin for foot placement at either end, including
+      // all alternate landing positions following a startle or a short hop.
       const branches=Array.from({length:5},(_,i)=>Object.assign(
-        [start+i*1.86+rng()*.4,crest+1.08,20+side*railZ],{layer:'dam'}));
+        [lo+(hi-lo)*(i+rng()*.22)/4.22,crest+railHeight,z],{layer:'dam'}));
       const i=Math.floor(5*rng());
       flock.push({id:rng()<.58?1:4,stop:1,canopy:true,west:true,branches,
         home:branches[i],refuge:branches[(i+2)%5],size:1,face:1,phase:rng()*6.28});
     }
+    for(const seats of vergeSeats){
+      if(rng()>.74)continue;
+      const count=seats.length>=8&&rng()<.67?2:1;
+      for(let j=0;j<count;j++){
+        const branches=seats.filter((_,i)=>i%count===j),k=Math.floor(rng()*branches.length);
+        flock.push({id:rng()<.52?4:rng()<.77?1:273,stop:17,canopy:true,west:true,branches,
+          home:branches[k],refuge:branches[(k+2)%branches.length],size:1,face:rng()<.5?-1:1,phase:rng()*6.28});
+      }
+    }
+    for(const [home,refuge] of beats)if(rng()<.57)
+      flock.push({id:0,stop:17,west:true,waterside:true,home,refuge,size:1,face:1,phase:rng()*6.28});
     return flock;
   }
   function foragers(obstacles,rng=Math.random){
@@ -1200,11 +1245,11 @@ const Heng=(()=>{
     return seats;
   }
   const hint=id=>id===174||id===160?'分流岛与千米长堤上空 · 河谷上空':id===7||id===8?'丰源湖湖心、总干渠与芦苇浅湾':
-    id===6?'听瀑滩小坝下游 · 乱石浅滩追鱼，进水闸下也有小白鹭':id===26?'丰源湖木桩、总干渠木桩与白鹭洲':id===0?'丰源湖栈桥、总干渠木桩与两岸木桩':
-    id===273||id===4?'渠坡和居民楼前偶有小鸟落地觅食':id===1?'白鹭洲和听瀑滩之间的低草浅滩，也看渠坡与河边木桩':id===13?'沿两岸的陆地木桩寻找':'丰源湖浅滩、加宽河岸与白鹭洲';
+    id===6?'听瀑滩小坝下游 · 乱石浅滩追鱼，进水闸下也有小白鹭':id===26?'丰源湖木桩、总干渠木桩与白鹭洲':id===0?'丰源湖栈桥与总干渠木桩，沿西岸留意俯冲捕鱼':
+    id===273||id===4?'西岸栏杆与居民楼前，留意渠坡觅食的小鸟':id===1?'白鹭洲和听瀑滩之间的低草浅滩，也看渠坡与河边木桩':id===13?'沿两岸的陆地木桩寻找':'丰源湖浅滩、加宽河岸与白鹭洲';
   // Farmhouses around the southern fields, the canal and the hill.
   const newHouses=[[90,124],[97,112],[79,96],[103,136],[52,142],[104,146],[56,140],[-98,96],[-107,118],[-96,136],[116,128]];
-  function chart({g,line,route,samples,px,pz}){
+  function chart({g,line,route,samples,px,pz,dots=true}){
     const sx=abs(px(1)-px(0)),sz=abs(pz(1)-pz(0));
     const rect=(x0,x1,z0,z1,c)=>{g.fillStyle=c;g.fillRect(px(x0),pz(z0),px(x1)-px(x0),pz(z1)-pz(z0))};
     // Fields and tree belts across the whole new map.
@@ -1327,7 +1372,7 @@ const Heng=(()=>{
     // Houses, then station dots.
     for(const s of [-1,1])for(const [x,z] of houses)if(x*s>0)line([[x-3,z],[x+3,z]],22,'#b67b52');
     for(const [x,z] of newHouses)line([[x-3,z],[x+3,z]],22,'#b67b52');
-    for(const s of plan.stations){
+    if(dots)for(const s of plan.stations){
       g.beginPath();g.arc(px(s.x),pz(s.z),13,0,2*PI);g.fillStyle='#26312c';g.fill();
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
@@ -1488,7 +1533,8 @@ const Heng=(()=>{
         float along=finish==4.?dot(vSite.xz,normalize(instanceMatrix[0].xz)):vSite.z;
         if(finish==3.&&abs(instanceMatrix[2].z)<.01)along=vSite.x;
         vPave=vec3(across,along/14.,finish);
-        if(finish>=6.)vPave.xy=position.zy;`);
+        if(finish>=6.)vPave.xy=position.zy;
+        if(finish==9.&&abs(instanceMatrix[2].z)<.5)vPave.x=position.x;`);
       shader.fragmentShader=vars+`uniform sampler2D valleyCover,pavingMap,gritMap,vergeMap;
         `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
         vec2 ground=vSite.xz;
@@ -1529,6 +1575,18 @@ const Heng=(()=>{
           else {
             vec3 soil=texture2D(vergeMap,ground*.22).rgb;
             diffuseColor.rgb*=.32+soil*1.26+.32*grit;
+          }
+          if(kind==1.){
+            // Offset drains on the two shoulders. Draw the recesses and
+            // grate slots in the existing road pass, including on bends.
+            float edge=abs(vPave.x);
+            float run=abs(fract((vSite.z+sign(vPave.x)*6.)/31.)-.5)*31.;
+            float dirt=smoothstep(.34,.5,edge)*smoothstep(.24,.66,patches+grit*.22);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.122,.092,.056),dirt*.52);
+            if(edge>.427&&edge<.493&&run<.34){
+              float slot=step(.438,edge)*step(edge,.481)*step(run,.28)*step(.52,fract(run*14.));
+              diffuseColor.rgb*=.54-.33*slot;
+            }
           }
           diffuseColor.rgb*=sun*(.71+.25*grit+.33*patches);
         }`);
@@ -1800,6 +1858,27 @@ const Heng=(()=>{
         if(!crossing(u,v))hedge(u,-.08,v,(i%6?1.65:3.85)*(.7+rand()*.8));
       }
     }
+    // Only the higher shoulders of small bars retain sedge. Leave the
+    // middle third open for the wagtails and vary the ends between bars.
+    for(const bar of bars){
+      const [x,z,w,d]=bar;
+      if(d<6||d>=30||w<3||rand()<.27)continue;
+      const a=(x< -40?1.5:-1.5)+rand()-.5;
+      for(let i=0;i<7;i++){
+        const [u,v]=barPoint(bar,a+i*.145,.41+rand()*.16);
+        hedge(u,-.027,v,.33+rand()*.72,i%3?hedges[season]:0x92804c);
+      }
+    }
+    // Broken bands of low growth catch leaf litter at the west kerb.
+    // Keep the open fishing windows and the whole 1.69 m pavement clear.
+    for(let start=-634;start< -153;start+=8+rand()*13){
+      if(beats.some(pair=>abs(start-pair[0][2])<14))continue;
+      const h=.22+rand()*.47;
+      for(let j=0;j<6;j++){
+        const z=start+j*(.51+rand()*.29),x=spine(z)-5.12-rand()*1.4;
+        hedge(x,floor(x,z)-.055,z,h*(.61+rand()*.72),j%3?hedges[season]:0x716f42);
+      }
+    }
     level(0);
     return shrubShadows;
   }
@@ -1879,7 +1958,7 @@ const Heng=(()=>{
       if(!dry(x,z,1.3)||z<20&&canalEdge(x,z)<2||abs(x)<bankRadius(x,z)+7||road(x,z)<2.5||z>1&&z<23||hillH(x,z)>.4||hypot(x-HILL.x,z-HILL.z)<33||(z>=24&&inCanalZone(x,z))||plan.stations.some(s=>hypot(s.x-x,s.z-z)<7.5)||obstacles.some(o=>hypot(o.x-x,o.z-z)<4.25))continue;
       level(floor(x,z));tree(x,z,rand(4.2,10.2),[0x708841,0x9ba945,0x507342,0x8caa58][i%4]);
     }
-    for(const [x,y,z] of posts){
+    for(const [x,y,z] of posts.concat(...beats)){
       const base=min(y-.2,waterDist(x,z)<=0?waterAt(x,z):floor(x,z));
       level(base);post(x,z,y-base,.148);
     }
@@ -1986,12 +2065,12 @@ const Heng=(()=>{
       box(mainFace.x,2.27,21.72,mainFace.width,6.48,4.5,conc);
       level(crest-6);
       // Two sidewalks. Break only at dry ground and the inter-channel dike.
-      for(const [x0,x1,z] of [[faceEast,12.78,20+railZ],[15.22,70.4,20+railZ],[faceEast,40.8,20-railZ],[51.6,70.4,20-railZ]]){
+      for(const [x0,x1,z] of damRails){
         const mid=(x0+x1)/2,w=x1-x0;
         box(mid,6.09,z,w,.17,.22,band);
         for(let x=x0+.14;x<x1;x+=2.32)box(x,6.51,z,.14,1.03,.14,white);
         for(const y of [6.49,6.97])box(mid,y,z,w,.085,.1,white);
-        box(mid,7.04,z,w,.08,.14,0x526373);
+        box(mid,6+railHeight-.04,z,w,.08,.14,0x526373);
       }
       for(const x of [16,34,48])lampAt(x,20+railZ,2.6,false,6);
       for(const x of [16,34])lampAt(x,20-railZ,2.6,false,6);
@@ -2110,8 +2189,8 @@ const Heng=(()=>{
           if(abs((z0+z1)/2-join)<9)continue;
           const lip=z=>verge(z)+side*.72;
           along(lip,z0,z1,crest+.09,.32,.18,cap);
-          for(const h of [.47,.93])along(lip,z0,z1,crest+h,.095,.095,0x41575a);
-          const n=Math.ceil((z1-z0)/(z0< -155?4.3:2.6));
+          for(const h of [.47,canalTop])along(lip,z0,z1,crest+h,railGauge,railGauge,0x41575a);
+          const n=panelCount(z0,z1);
           for(let i=0;i<n;i++){
             const z=z0+(z1-z0)*i/n;
             box(lip(z),crest+.51,z,.19,1.05,.19,cap);
@@ -2203,6 +2282,32 @@ const Heng=(()=>{
       for(const z of [-558,-544,-499,-454,-391,-375,-304,-262,-205]){
         const x=spine(z)-16+2*sin(z);
         level(floor(x,z));lodge(x,z,7,z%3?0xe7e1d2:0xeee4c6);
+        // The service lane faces the gable, not the front door. Weathered
+        // plinth, downpipe and a small covered window instead of a blank end.
+        const slate=sin(z)>.24?0x775648:0x4a5957;
+        box(x+3.52,.21,z,.17,.54,4.1,0x756e60);
+        add('pane',x+3.54,1.69,z,.12,1.15,1.45,0x425152);
+        box(x+3.69,1.07,z,.42,.095,1.68,0xaea99b);
+        box(x+3.93,2.41,z,1.04,.09,1.98,slate,0,0,-.18);
+        box(x+3.61,1.55,z-1.81,.097,3.09,.11,0x969387);
+        if(z%2){
+          box(x+3.61,2.22,z+1.39,.36,.53,.84,0xafa993);
+          for(let k=0;k<5;k++)box(x+3.796,2.07+k*.065,z+1.39,.026,.03,.61,0x555952);
+        }
+        // Broken runs of masonry, set back in the gardens. Leave a gap
+        // into each yard, including from the lane at both ends.
+        const fx=x+6.28;
+        level(0);
+        for(const side of [-1,1]){
+          const fz=z+side*2.52,y=floor(fx,fz);
+          box(fx,y+.24,fz,.28,.74,2.54,0x887461);
+          box(fx,y+.64,fz,.35,.09,2.62,0x746e62);
+          for(let i=-1;i<=1;i++){
+            const v=fz+i*.87;
+            obstacles.push({x:fx,z:v,r:.45});
+            if(i!==0)box(fx,y+.39,v,.41,.94,.39,0xa19786);
+          }
+        }
         const tx=x-3;
         if(dry(tx,z+10,2)){
           level(floor(tx,z+10));tree(tx,z+10,10,0x36593a);
@@ -2787,6 +2892,37 @@ const Heng=(()=>{
     mesh.name='清源楼';mesh.position.set(tower.x,tower.y,tower.z);
     mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);occluders.push(mesh);
   }
+  // A single static shore mask for all water surfaces. Red = shallow silt,
+  // green = canopy, blue = masonry. Two offset samples approximate broken
+  // reflections from the bank and treetops without another scene render.
+  function waterMask(obstacles){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=512;
+    const g=canvas.getContext('2d');
+    g.fillStyle='#000';g.fillRect(0,0,512,512);
+    g.setTransform(1/3,0,0,1/3,300,392);
+    for(const bar of bars){
+      for(const [r,color] of [[1.18,'#600000'],[1.025,'#fa0000']]){
+        g.beginPath();
+        for(let i=0;i<24;i++)g.lineTo(...barPoint(bar,i*PI/12,r));
+        g.fillStyle=color;g.fill();
+      }
+    }
+    g.lineJoin='round';
+    for(const side of [-1,1]){
+      g.beginPath();
+      for(const [z] of bend)g.lineTo(outlet(z)+side*half(z),z);
+      g.strokeStyle='#00009a';g.lineWidth=7;g.stroke();
+    }
+    g.fillStyle='#0000e0';g.fillRect(25,16,46,8);
+    for(const [x,z] of eastHomes)g.fillRect(x-3.5,z-5.25,7,10.5);
+    for(const o of obstacles){
+      if(!(o.crown||o.bark)||o.x< -570||o.x>340||o.z>198)continue;
+      const r=o.crown?o.crown*.48:max(2,(o.r-.037)*16);
+      g.beginPath();g.arc(o.x,o.z,r,0,2*PI);g.fillStyle='#00d000';g.fill();
+    }
+    return new T.CanvasTexture(canvas);
+  }
   function create(scene,images,season=1){
     const obstacles=[],occluders=[],textures=[];
     const tex=(source,n=1,m=n)=>{
@@ -2806,11 +2942,19 @@ const Heng=(()=>{
     sun.castShadow=true;sun.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches?1024:2048);
     Object.assign(sun.shadow.camera,{left:-225,right:225,top:158,bottom:-158,near:1,far:560});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00022;sun.shadow.normalBias=.038;scene.add(sun);
+    // A single 16 KiB repeatable field supplies both ribbons and the falls.
+    // Linear filtering replaces four sine hashes per noise sample.
+    let rippleSeed=412;
+    const samples=new Uint8Array(128*128);
+    for(let i=0;i<samples.length;i++)samples[i]=(rippleSeed=Math.imul(rippleSeed,1664525)+1013904223)>>>24;
+    const field=new T.DataTexture(samples,128,128,T.RedFormat);
+    field.minFilter=field.magFilter=T.LinearFilter;
+    field.wrapS=field.wrapT=T.RepeatWrapping;field.needsUpdate=true;textures.push(field);
     const pan=tex(images.mountsky),time={value:0};
     const sky=new T.Mesh(new T.SphereGeometry(148,32,16),new T.ShaderMaterial({
-      side:T.BackSide,depthWrite:false,uniforms:{pan:{value:pan},solar:{value:sun.position.clone().normalize()},air:{value:scene.fog.color}},
+      side:T.BackSide,depthWrite:false,uniforms:{grain:{value:field},pan:{value:pan},solar:{value:sun.position.clone().normalize()},air:{value:scene.fog.color}},
       vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);gl_Position.z=gl_Position.w;}`,
-      fragmentShader:`uniform sampler2D pan;uniform vec3 solar,air;varying vec3 ray;
+      fragmentShader:`uniform sampler2D pan,grain;uniform vec3 solar,air;varying vec3 ray;
         void main(){
           vec3 v=normalize(ray);float a=atan(v.x,-v.z),h=v.y;
           vec3 c=texture2D(pan,vec2(.65+.3*sin(a),clamp(.616+h*.69,.61,.993))).rgb;
@@ -2820,12 +2964,22 @@ const Heng=(()=>{
           // depth buffer must be able to hide the entire disc and halo.
           float r=length(v-solar);
           c+=vec3(1.,.77,.46)*(.48*exp(-r*6.)+.64*exp(-r*35.)+1.-smoothstep(.011,.013,r));
-          for(int i=0;i<4;i++){
-            float k=float(i),u=a+.63*k;
-            float ridge=.126-.029*k+.023*sin(6.*u)+.009*sin(15.*u)+.004*cos(47.*u)+.002*sin(u*156.);
-            c=mix(c,mix(air,vec3(.07,.16,.16),.19+.235*k),1.-smoothstep(ridge-.003,ridge+.002,h));
+          // All bearings are periodic. Blend shadows into the valley haze
+          // instead of stacking identical flat silhouettes behind the trees.
+          if(h<.206){
+            vec2 bearing=normalize(v.xz+vec2(.00001));
+            vec2 slope=bearing*vec2(.9,1.)+vec2(.0,h*1.4);
+            float detail=texture2D(grain,slope*1.6).r-.5;
+            float veil=texture2D(grain,slope*.24).r;
+            for(int i=0;i<3;i++){
+              float k=float(i),u=a+k*1.27;
+              float ridge=.105-.032*k+.028*sin((5.+k)*u)+.011*cos(12.*u)+.005*cos(31.*u)+detail*.008;
+              float shoulder=smoothstep(-.012,.028,ridge-h);
+              vec3 land=mix(air,vec3(.045,.105,.083),.16+.199*k+.13*veil+detail*.057-.11*shoulder);
+              c=mix(c,land,1.-smoothstep(ridge-.0025,ridge+.002,h));
+            }
+            c=mix(c,mix(air,vec3(.1,.19,.12),.49+.32*veil),1.-smoothstep(-.14,.014,h));
           }
-          c=mix(c,vec3(.36,.49,.43)+.009*cos(a*46.),1.-smoothstep(-.22,.03,h));
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }`
@@ -2953,31 +3107,45 @@ const Heng=(()=>{
       Lowlands.ground(scene,geo,groundMat,occluders,3,4);
     }
     // ── water: downstream 淠河, upstream pool + 丰源湖, spillway sheets ────
-    // A single 16 KiB repeatable field supplies both ribbons and the falls.
-    // Linear filtering replaces four sine hashes per noise sample.
-    let rippleSeed=412;
-    const samples=new Uint8Array(128*128);
-    for(let i=0;i<samples.length;i++)samples[i]=(rippleSeed=Math.imul(rippleSeed,1664525)+1013904223)>>>24;
-    const field=new T.DataTexture(samples,128,128,T.RedFormat);
-    field.minFilter=field.magFilter=T.LinearFilter;
-    field.wrapS=field.wrapT=T.RepeatWrapping;field.needsUpdate=true;textures.push(field);
     const rippleGLSL=`uniform sampler2D field;
       float noise(vec2 v){return texture2D(field,v/128.).r;}`;
+    const reflectionMap={value:null};
+    const reflected=`uniform sampler2D shore;
+      vec3 bankLight(vec3 base,vec3 point,vec3 sight,float chop,float streak){
+        vec2 uv=(point.xz*vec2(1.,-1.)+vec2(900.,360.))/1536.;
+        vec2 along=sight.xz*vec2(-1.,1.)/max(.09,abs(sight.y));
+        vec2 wave=vec2(chop-.76,streak-.5);
+        vec3 nearBank=texture2D(shore,uv+(along*(2.8+wave.x)+wave*2.)/1536.).rgb;
+        vec3 crowns=texture2D(shore,uv+(along*(12.+wave.y*4.)+wave*4.)/1536.).rgb;
+        float reflectance=1.-smoothstep(.15,.83,abs(sight.y));
+        vec3 shade=mix(vec3(.108,.142,.131),vec3(.033,.077,.051),crowns.g);
+        base=mix(base,shade,reflectance*clamp(.55*nearBank.b+.84*crowns.g+.41*crowns.b,0.,.91));
+        if(point.y<.1){
+          float silt=texture2D(shore,uv+wave*.00057).r;
+          base=mix(base,vec3(.18,.169,.109),silt*.66);
+          base+=vec3(.12,.135,.12)*silt*smoothstep(.89,1.2,chop);
+        }
+        return base;
+      }`;
     const apron=buildApron(scene,occluders,time,field,rippleGLSL,season,soil);
     function water(w,d,x,y,z,flow=0){
-      const mat=new T.ShaderMaterial({uniforms:{t:time,field:{value:field},rush:{value:flow?1:0}},
+      const mat=new T.ShaderMaterial({uniforms:{t:time,shore:reflectionMap,field:{value:field},rush:{value:flow?1:0}},
         vertexShader:`varying vec3 p;void main(){vec4 a=modelMatrix*vec4(position,1.);p=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}`,
         fragmentShader:`uniform float t,rush;varying vec3 p;
           ${rippleGLSL}
+          ${reflected}
           void main(){
             vec3 v=normalize(cameraPosition-p);
             float w=noise(vec2(p.x*1.4,p.z*7.+t*2.))+noise(vec2(p.x*3.+t*.42,p.z*13.-t*1.6))*.55;
             float r=clamp(1.-abs(v.y)+.17*(w-.75),0.,1.);
-            vec3 col=mix(vec3(.044,.122,.108),vec3(.43,.595,.645),r*r*r);
-            col+=vec3(1.,.86,.53)*smoothstep(1.1,1.46,w)*(.14+1.5*pow(max(dot(v.xz,vec2(.85,.52)),0.),32.));
+            float depth=noise(p.xz*.068+vec2(.0,t*.036));
+            vec3 bed=mix(vec3(.036,.089,.079),vec3(.098,.147,.108),depth);
+            vec3 col=mix(bed,vec3(.39,.503,.52),r*r*r);
+            col+=vec3(1.,.86,.53)*smoothstep(1.1,1.46,w)*(.067+.7*pow(max(dot(v.xz,vec2(.85,.52)),0.),32.));
             float foam=noise(vec2(p.x*3.,p.z*.9+t*5.))+.43*noise(vec2(p.x*12.,p.z*2.+t*8.));
             float edge=(1.-step(5.,p.x))*smoothstep(6.3,10.3,p.z+w*1.4)*(1.-step(19.,p.z))*(1.-smoothstep(.35,1.,p.y));
             float streak=noise(vec2(p.x*6.,p.z*.4+t*2.4));
+            if(rush<.5)col=bankLight(col,p,v,w,streak);
             float stream=clamp(rush*(.08+.44*foam+.32*streak)+edge*(.21+.48*foam),0.,1.);
             if(rush>.5){
               // Thin translucent lip, accelerating rivulets, then whitewater.
@@ -2993,7 +3161,7 @@ const Heng=(()=>{
             col=mix(col,vec3(.78,.852,.837)*(.66+.34*w),stream);
             // Keep the white spillway readable through a telephoto from the far bank.
             float haze=smoothstep(140.,625.,length(cameraPosition-p));
-            col=mix(col,vec3(.18,.36,.41),haze*(1.-.72*max(rush,edge)));
+            col=mix(col,vec3(.26,.359,.36),haze*(1.-.72*max(rush,edge)));
             gl_FragColor=vec4(col,1.);
             #include <colorspace_fragment>
           }`});
@@ -3029,10 +3197,11 @@ const Heng=(()=>{
       for(let i=0;i<=n;i++)uv.push(0,0,1,0);
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
       g.setIndex(idx);g.computeVertexNormals();
-      const mat=new T.ShaderMaterial({uniforms:{t:time,field:{value:field}},side:T.DoubleSide,
+      const mat=new T.ShaderMaterial({uniforms:{t:time,shore:reflectionMap,field:{value:field}},side:T.DoubleSide,
         vertexShader:`varying vec3 p;varying float bankUV;void main(){vec4 a=modelMatrix*vec4(position,1.);p=a.xyz;bankUV=uv.x;gl_Position=projectionMatrix*viewMatrix*a;}`,
         fragmentShader:`uniform float t;varying vec3 p;varying float bankUV;
           ${rippleGLSL}
+          ${reflected}
           void main(){
             vec3 v=normalize(cameraPosition-p);
             float ripple=noise(vec2(p.x*1.7,p.z*.95+t*1.15))+noise(vec2(p.x*3.1+t*.35,p.z*2.8-t*.5))*.5;
@@ -3043,6 +3212,7 @@ const Heng=(()=>{
             float sky=clamp(fres*.76+.14*(ripple-.51)+bands*.14,0.,1.);
             vec3 col=mix(vec3(.052,.099,.085),vec3(.40,.495,.51),sky);
             col=mix(col,vec3(.04,.067,.043),edge*(.29+.53*bands));
+            col=bankLight(col,p,v,ripple,streak);
             col+=vec3(.86,.93,.72)*smoothstep(.92,1.42,ripple)*(.06+.23*streak);
             col+=vec3(.95,.99,.9)*smoothstep(.74,.95,streak)*.10;
             if(p.z>2.&&p.z<17.){
@@ -3131,16 +3301,29 @@ const Heng=(()=>{
       }
       const feeding={line:W,posts:lakeStakes,shoals:[[7.6,W-.025,86.3],[-36,W-.025,93]],
         wet:(x,z)=>lakeD(x,z)<.97&&!deckAt(x,z)};
+      const canal={line:feedWater,posts:beats.flat(),shoals:[],
+        wet:(x,z)=>canalEdge(x,z)<-1&&waterAt(x,z)===feedWater};
+      const minnows=[];
+      for(const [cx,,cz] of canal.posts)for(let i=0;i<7;i++){
+        minnows.push({cx,cz,r:1.65+fr()*1.8,flat:.71+fr()*.25,a:fr()*2*PI,
+          w:(i%2?1:-1)*(.14+fr()*.29),size:.17+fr()*.1,bob:fr()*2*PI,color:i%3?0x8b9d96:0xafbbac});
+      }
+      const run=Fishing.school(scene,minnows,feedWater);
+      run.mesh.name='heng-minnows';run.mesh.visible=false;
       function update(t,camera){
         const pos=camera.position;
+        run.mesh.visible=canal.posts.some(([x,,z])=>(pos.x-x)**2+(pos.z-z)**2<60*60);
+        if(run.mesh.visible)run.update(t);
         fishMesh.visible=padMesh.visible=(pos.x+12)**2+(pos.z-108)**2<128*128;
         if(fishMesh.visible)school.update(t);
       }
-      return {update,feeding,fish,fishMesh,pads,padMesh};
+      return {update,feeding,fish,get fishMesh(){return run.mesh.visible?run.mesh:fishMesh},
+        pads,padMesh,basins:[{feeding:canal,fish:minnows}]};
     })();
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6]).catch(()=>{}),0);
     const town=Lowlands.build(scene,7,obstacles,occluders,images,season);
     const cover=landCover(season,obstacles,town.shrubShadows);
+    reflectionMap.value=waterMask(obstacles);textures.push(reflectionMap.value);
     const tiles=paving(season);
     textures.push(cover,tiles);
     finishBanks(town.basic,tiles,cover,field,soil);

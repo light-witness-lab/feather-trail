@@ -55,8 +55,19 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
   });
   assert.ok(trip,'walk to the white gate, climb the upstream pavilion and stop at the spillway guard');
   for(const id of [0,18,6,17,4,17,1]){
-   await tap('#minimap');await tap('#mapStops');
-   if(id===0){assert.equal(await p.locator('#openSill').count(),1);await snap('dam-stations')}
+   await tap('#minimap');
+   if(id===0){
+    await tap('#mapSize');
+    for(let i=0;i<6;i++)await tap('#mapIn');
+    assert.ok(await p.locator('#mapIn').isDisabled());
+    await snap('dam-detail');
+   }
+   await tap('#mapStops');
+   if(id===0){
+    assert.equal(await p.textContent('#panelTitle'),'横排头 · 选站');
+    assert.equal(await p.locator('[data-stop]').count(),19);
+    assert.equal(await p.locator('#openSill').count(),1);await snap('dam-stations');
+   }
    await tap('[data-stop="'+id+'"]');
    await require('./finish-walk.cjs')(p,id);
    await p.waitForFunction(i=>{
