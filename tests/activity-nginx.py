@@ -13,7 +13,7 @@ import time
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root/'deploy/activity'))
-from players import Counter, Ping, Server, initialize, readonly, report
+from players import Counter, Ping, Server, guest_bird_report, initialize, readonly, report
 
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
@@ -76,7 +76,13 @@ with tempfile.TemporaryDirectory() as tmp:
         assert ping(**{'Sec-GPC':'1'})==204
         assert ping('account','3')==204
         assert counts()==(0,0),counts()
-        assert ping()==204 and counts()==(0,1),counts()
+        assert ping(**{'X-Guest-Birds':'0108'+'00'*126})==204 and counts()==(0,1),counts()
+        reader=readonly(count)
+        try:
+            assert guest_bird_report(reader,int(time.time()))['species']==[
+                dict(id=0,guest_browsers=1),dict(id=11,guest_browsers=1)]
+        finally:
+            reader.close()
         assert ping('account','1')==204 and counts()==(0,0),counts()
         assert ping('account','2')==204 and counts()==(1,0),counts()
         assert ping('account','2')==204 and counts()==(1,0)

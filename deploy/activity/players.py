@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Private counts for the web game. No public read endpoint or event log."""
 import argparse
+from collections import Counter as Frequency
 import datetime as dt
 import hashlib
 import hmac
@@ -16,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 TZ = dt.timezone(dt.timedelta(hours=8))
 DAY = 86400
 HISTORY = 90
+BIRD_BYTES = 128
 
 
 def day(t):
@@ -57,6 +59,10 @@ class Counter:
         self.db = sqlite3.connect(path.resolve().as_uri() + '?mode=rw', uri=True, timeout=.08)
         self.db.execute('PRAGMA synchronous=NORMAL')
         self.owner, self.seed = self.db.execute('SELECT owner,seed FROM config').fetchone()
+        self.db.execute("""CREATE TABLE IF NOT EXISTS guest_journal (
+            actor BLOB PRIMARY KEY NOT NULL, updated_day INTEGER NOT NULL,
+            birds BLOB NOT NULL CHECK(length(birds)=128)
+        )""")
         self.next_purge = 0
 
     def key(self, value):
@@ -66,9 +72,10 @@ class Counter:
         if now >= self.next_purge:
             with self.db:
                 self.db.execute('DELETE FROM activity WHERE day<=?', (day(now)-HISTORY,))
+                self.db.execute('DELETE FROM guest_journal WHERE updated_day<=?', (day(now)-HISTORY,))
             self.next_purge = (day(now)+1)*DAY - 8*3600
 
-    def record(self, now, mode, guest, cookie):
+    def record(self, now, mode, guest, cookie, guest_birds=''):
         if guest and not re.fullmatch('[0-9a-f]{32}', guest):
             return
         d = day(now)
@@ -98,9 +105,38 @@ class Counter:
                 return
             prev = self.db.execute('SELECT kind,last_at FROM activity WHERE day=? AND actor=?',
                                    (d, actor)).fetchone()
-            if prev and (prev[0] == 'merged' or now-prev[1] < 30):
+            if prev and prev[0] == 'merged':
+                return
+            if uid is None and re.fullmatch('[0-9a-f]{%d}' % (2 * BIRD_BYTES), guest_birds):
+                self.store_guest_journal(actor, d, bytes.fromhex(guest_birds))
+            if prev and now-prev[1] < 30:
                 return
             self.db.execute('INSERT OR REPLACE INTO activity VALUES(?,?,?,?)', (d, actor, mode, now))
+
+    def store_guest_journal(self, actor, d, birds):
+        if not any(birds):
+            self.db.execute('DELETE FROM guest_journal WHERE actor=?', (actor,))
+            return
+        self.db.execute("""INSERT OR REPLACE INTO guest_journal(actor,updated_day,birds)
+            SELECT ?,?,? WHERE NOT EXISTS(
+                SELECT 1 FROM guest_journal WHERE actor=? AND updated_day=? AND birds=?)""",
+            (actor, d, birds, actor, d, birds))
+
+
+def guest_bird_report(db, now):
+    counts = Frequency()
+    browsers = 0
+    for (birds,) in db.execute('SELECT birds FROM guest_journal WHERE updated_day>?', (day(now)-HISTORY,)):
+        browsers += 1
+        for byte, value in enumerate(birds):
+            if value:
+                counts.update(byte * 8 + bit for bit in range(8) if value & (1 << bit))
+    return {
+        'as_of': dt.datetime.fromtimestamp(now, TZ).isoformat(),
+        'guest_browsers_with_birds': browsers,
+        'species': [{'id': bird, 'guest_browsers': count}
+                    for bird, count in sorted(counts.items(), key=lambda row: (-row[1], row[0]))],
+    }
 
 
 def report(db, now, days):
@@ -142,7 +178,8 @@ class Ping(BaseHTTPRequestHandler):
         try:
             if self.path == '/api/activity' and self.headers.get('X-Activity') == '1':
                 self.server.counter.record(int(time.time()), self.headers.get('X-Mode'),
-                                           self.headers.get('X-Guest', ''), self.headers.get('X-Session', ''))
+                                           self.headers.get('X-Guest', ''), self.headers.get('X-Session', ''),
+                                           self.headers.get('X-Guest-Birds', ''))
         except sqlite3.Error:
             print('Activity write unavailable', file=sys.stderr)
         self.send_response(204)
@@ -162,16 +199,19 @@ class Server(HTTPServer):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['init','serve','report'])
+    parser.add_argument('action', choices=['init','serve','report','guest-birds'])
     parser.add_argument('--exclude')
     parser.add_argument('--days', type=int, default=7)
     parser.add_argument('--accounts', type=Path, default=Path('/var/lib/xunyu/players.sqlite3'))
     parser.add_argument('--db', type=Path, default=Path('/var/lib/xunyu/activity/daily.sqlite3'))
     args = parser.parse_args()
-    if args.action == 'report':
+    if args.action in ('report', 'guest-birds'):
         db = readonly(args.db)
         db.execute('BEGIN')
-        print(json.dumps(report(db, int(time.time()), min(60, max(1, args.days))), indent=2))
+        now = int(time.time())
+        result = (report(db, now, min(60, max(1, args.days))) if args.action == 'report'
+                  else guest_bird_report(db, now))
+        print(json.dumps(result, indent=2))
         return
     accounts = readonly(args.accounts)
     if args.action == 'init':

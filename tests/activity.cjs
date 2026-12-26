@@ -9,10 +9,10 @@ function client(navigator={}){
     addEventListener(k,f){listeners.set(k,f)},
     removeEventListener(k){listeners.delete(k)}
   };
-  const window={...target,FieldAccount:{enabled:true,user:null}};
+  const window={...target,FieldAccount:{enabled:true,user:null}},journal={};
   const document={...target,hidden:false,documentElement:{hasAttribute:()=>false},getElementById:()=>null};
   const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
-  vm.runInNewContext(activity,{window,document,localStorage,navigator,location:{protocol:'https:'},ready:true,
+  vm.runInNewContext(activity,{window,document,localStorage,navigator,journal,location:{protocol:'https:'},ready:true,
     setTimeout:(call,ms)=>{timers.set(++seq,{call,at:now+ms});return seq},clearTimeout:i=>timers.delete(i),
     AbortController,crypto:require('node:crypto').webcrypto,performance:{now:()=>now},
     fetch:async(path,opts)=>{sent.push({path,opts});throw Error('offline')}});
@@ -27,7 +27,7 @@ function client(navigator={}){
   };
   const touch=(isTrusted=true)=>listeners.get('pointerdown')?.({isTrusted});
   const hide=value=>{document.hidden=value;listeners.get('visibilitychange')?.()};
-  return {window,sent,tick,touch,hide,storage,timers,listeners};
+  return {window,sent,tick,touch,hide,storage,timers,listeners,journal};
 }
 for(const props of [{webdriver:true},{globalPrivacyControl:true},{doNotTrack:'1'}]){
   const c=client(props);assert.equal(c.listeners.size,0);
@@ -45,6 +45,7 @@ assert.equal(ping.path,'/api/activity');
 assert.equal(ping.opts.priority,'low');
 assert.equal(ping.opts.headers['X-Activity-Mode'],'guest');
 assert.match(ping.opts.headers['X-Guest-Key'],/^[0-9a-f]{32}$/);
+assert.equal(ping.opts.headers['X-Guest-Birds'],'00'.repeat(128));
 assert.ok(!c.listeners.has('pointerdown'));
 for(let i=0;i<10000;i++){c.tick(5);c.touch()}
 assert.equal(c.sent.length,1);
@@ -53,6 +54,23 @@ c.window.FieldAccount.user={id:123};
 c.touch();c.tick(2000);
 assert.equal(c.sent[1].opts.headers['X-Activity-Mode'],'account');
 assert.equal(c.sent[1].opts.headers['X-Guest-Key'],ping.opts.headers['X-Guest-Key']);
+assert.ok(!('X-Guest-Birds' in c.sent[1].opts.headers));
 c.window.PlayerActivity.set(false);c.tick(100000);c.touch();c.tick(2000);
 assert.equal(c.sent.length,2);assert.ok(!c.storage.has('xy:guestCounter'));
+const guest=client();
+guest.window.XY_ENTERED=true;
+guest.journal[0]={};guest.journal[419]={};
+guest.window.PlayerActivity.journalChanged();
+guest.tick(5000);
+assert.equal(guest.sent.length,0);
+guest.touch();guest.tick(1200);
+const original=Buffer.from(guest.sent[0].opts.headers['X-Guest-Birds'],'hex');
+assert.equal(original[0],1);assert.equal(original[52],8);
+guest.journal[11]={};
+guest.window.PlayerActivity.journalChanged();
+guest.tick(59999);
+assert.equal(guest.sent.length,1);
+guest.tick(1);
+assert.equal(guest.sent.length,2);
+assert.equal(guest.sent[1].opts.headers['X-Guest-Birds'].slice(0,4),'0108');
 console.log('PASS no startup requests, 10k inputs within cooldown, idle/background, guest upgrade, opt out, automation');

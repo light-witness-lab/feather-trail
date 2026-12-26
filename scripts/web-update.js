@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['手机举镜更快。自动拍鸟每次合焦最多拍 3 张，手动按住快门可持续连拍。','取景器显示剩余缓存和待写入张数。写卡灯熄灭后再关闭页面。','横排头重建淠河桥和跨渠桥，沿北侧堤路可骑到西岸。'];
+  const notes=['游客可参与匿名鸟种统计。游戏设置里可以关闭上报。','手机举镜更快。手动按住快门可持续连拍，取景器显示剩余缓存和待写入张数。','横排头重建淠河桥和跨渠桥，沿北侧堤路可骑到西岸。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
@@ -149,7 +149,7 @@
      navigator.webdriver||navigator.globalPrivacyControl||navigator.doNotTrack==='1')return;
   const opt='xy:activityOff',key='xy:guestCounter';
   const types=['pointerdown','keydown','wheel'];
-  let timer=0,idle=0,cooldown=0;
+  let timer=0,idle=0,cooldown=0,interacted=false,journalPending=false;
   function allowed(){
     try{return localStorage.getItem(opt)!=='1'}catch{return false}
   }
@@ -163,24 +163,47 @@
     idle=0;
     for(const type of types)window.removeEventListener(type,interact,true);
   }
+  function inGame(){
+    return window.XY_ENTERED&&window.FieldAccount?.enabled&&typeof ready!=='undefined'&&ready;
+  }
+  function schedule(delay){
+    timer=setTimeout(()=>{
+      timer=0;
+      if(window.requestIdleCallback)idle=window.requestIdleCallback(send,{timeout:3000});
+      else send();
+    },delay);
+  }
   function resume(){
     stop();
-    if(document.hidden)return;
+    if(document.hidden||!allowed())return;
     const delay=cooldown-performance.now();
+    if(journalPending&&inGame()&&!window.FieldAccount.user){
+      schedule(Math.max(1200,delay));
+      return;
+    }
     if(delay>0)timer=setTimeout(()=>{timer=0;arm()},delay);
     else arm();
   }
   function interact(event){
-    if(!event.isTrusted||!window.XY_ENTERED||!window.FieldAccount?.enabled||
-       document.hidden||event.repeat||typeof ready==='undefined'||!ready||document.getElementById('dialog')?.open)return;
+    if(!event.isTrusted||!inGame()||document.hidden||event.repeat||document.getElementById('dialog')?.open)return;
+    interacted=true;
     stop();
-    timer=setTimeout(()=>{
-      if(window.requestIdleCallback)idle=window.requestIdleCallback(send,{timeout:3000});
-      else send();
-    },1200);
+    schedule(1200);
+  }
+  function guestBirds(){
+    if(typeof journal==='undefined')return;
+    // Each bit is a bird ID. This matches the 0–1023 range accepted by the
+    // account journal and keeps the same request size for a full collection.
+    const bits=new Uint8Array(128);
+    for(const key of Object.keys(journal)){
+      const id=Number(key);
+      if(Number.isInteger(id)&&id>=0&&id<1024)bits[id>>3]|=1<<(id&7);
+    }
+    return Array.from(bits,n=>n.toString(16).padStart(2,'0')).join('');
   }
   function send(){
     idle=0;
+    journalPending=false;
     cooldown=performance.now()+60000;
     resume();
     try{
@@ -194,6 +217,10 @@
       }
       const headers={'X-Activity-Mode':signed?'account':'guest'};
       if(id&&/^[a-f0-9]{32}$/.test(id))headers['X-Guest-Key']=id;
+      if(!signed){
+        const species=guestBirds();
+        if(species)headers['X-Guest-Birds']=species;
+      }
       const controller=new AbortController(),end=setTimeout(()=>controller.abort(),2500);
       fetch('/api/activity',{method:'POST',headers,credentials:'same-origin',cache:'no-store',
         redirect:'error',priority:'low',referrerPolicy:'origin',signal:controller.signal})
@@ -202,12 +229,18 @@
   }
   window.PlayerActivity={
     get enabled(){return allowed()},
+    journalChanged(){
+      if(!interacted||journalPending||!allowed()||!inGame()||window.FieldAccount.user)return;
+      journalPending=true;
+      resume();
+    },
     set(value){
       try{
         localStorage.setItem(opt,value?'0':'1');
         if(!value)localStorage.removeItem(key);
       }catch{}
-      if(value)resume();else stop();
+      if(value)resume();
+      else {journalPending=false;stop()}
     }
   };
   window.addEventListener('storage',e=>{if(e.key===opt){if(e.newValue==='1')stop();else resume()}});

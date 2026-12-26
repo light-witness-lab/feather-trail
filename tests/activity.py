@@ -8,7 +8,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'deploy/activity'))
-from players import Counter, initialize, readonly, report, day, DAY
+from players import Counter, initialize, readonly, report, guest_bird_report, day, DAY
 
 with tempfile.TemporaryDirectory() as directory:
     accounts = Path(directory)/'accounts.sqlite3'
@@ -65,8 +65,21 @@ with tempfile.TemporaryDirectory() as directory:
     assert result['last_5m']==dict(account=2,guest=2)
     assert report(c.db,end+400,2)['last_5m']==dict(account=0,guest=0)
     assert report(c.db,end+DAY+10,3)['days'][-1]['d1_final']
+    bird_0 = '01' + '00' * 127
+    bird_0_and_11 = '0108' + '00' * 126
+    record(end+40, 'guest', 'd'*32, '', bird_0)
+    record(end+41, 'guest', 'd'*32, '', bird_0_and_11)
+    record(end+42, 'guest', 'd'*32, '', 'malformed')
+    record(end+43, 'guest', 'e'*32, '', bird_0)
+    record(end+44, 'account', 'f'*32, '2'*64, bird_0)
+    result = guest_bird_report(c.db, end+60)
+    assert result['guest_browsers_with_birds'] == 2
+    assert result['species'] == [dict(id=0, guest_browsers=2), dict(id=11, guest_browsers=1)]
+    record(end+45, 'guest', 'd'*32, '', '00' * 128)
+    assert guest_bird_report(c.db, end+60)['species'] == [dict(id=0, guest_browsers=1)]
     c.purge(end+DAY*90)
     assert not c.db.execute('SELECT * FROM activity').fetchall()
+    assert not c.db.execute('SELECT * FROM guest_journal').fetchall()
     print('PASS owner rename, duplicate name, session validation, dedup, sign-in, midnight, D1, rolling windows, expiry')
     for conn in (c.db,reader,db):
         conn.close()

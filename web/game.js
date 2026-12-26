@@ -1240,7 +1240,7 @@ async function shoot(auto=false,continuous=false){
       if(p.place===6&&!p.guest){
         islandRecords.add(p.bird);persistSites();
       }
-      FieldAccount.changed();
+      FieldAccount.changed(first&&!!journal[b.id]);
       if(target===b.id&&p.place===cam.place){
         chosenSpecies=null;target=pending(cam.place)??b.id;
         if(!Wildlife.ids().includes(target))requestTarget(target);
@@ -1740,7 +1740,7 @@ async function changeMemory(undo){
       if(window.XY_ENTERED)target=Wildlife.starters(cam.place,cam.season)[0];
     }
     persistSites();journal=await db.journal();
-    if(undo)FieldAccount.changed();
+    if(undo||!FieldAccount.user)FieldAccount.changed();
     if(window.XY_ENTERED)updateGoal();
     showProgress();
     $('forget').hidden=!undo;$('undoForget').hidden=undo;

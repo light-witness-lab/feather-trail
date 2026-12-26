@@ -416,8 +416,11 @@ window.FieldAccount=(()=>{
       throw e;
     });
   }
-  function changed(){
-    if(!user)return;
+  function changed(guestJournalChanged=true){
+    if(!user){
+      if(guestJournalChanged)window.PlayerActivity?.journalChanged();
+      return;
+    }
     overlay();sync().catch(()=>{});
   }
   async function reset(){
