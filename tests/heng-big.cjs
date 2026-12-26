@@ -107,6 +107,12 @@ const down=new T.Vector3(0,-1,0);
 {
   const trees=land.obstacles.filter(o=>o.crown);
   assert.ok(trees.filter(o=>o.x< -500).length>500&&trees.filter(o=>o.x>281).length>650);
+  const belt=land.obstacles.filter(o=>(o.crown||o.bark)&&o.z> -660&&o.z<16);
+  assert.ok(belt.every(o=>Math.abs(o.x-Heng.spine(o.z))>4.15),'tree in west sidewalk');
+  const east=belt.filter(o=>o.z> -300&&o.z< -10&&o.x>Heng.outlet(o.z));
+  const setback=o=>Math.abs(o.x-Heng.outlet(o.z)-Heng.half(o.z)-5.5);
+  assert.ok(east.every(o=>setback(o)>1.5),'trunk in footway');
+  assert.ok(east.filter(o=>setback(o)<12).length>=60,'lost canal tree belt');
   assert.ok(Heng.hamlets.length>=10&&Heng.fields.length>=175);
   for(const [x,z] of Heng.hamlets){
     assert.ok(Heng.walkable(x,z)&&!land.obstacles.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+.5));
@@ -375,6 +381,7 @@ for(const [x,z] of [[30.6,104.2],[39,104.5],[45,104],[60,104],[70,104],[72.6,105
     for(const side of [-1,1]){
       const x=Heng.outlet(z)+side*(Heng.half(z)+5.5);
       assert.ok(clear(x,z)&&Math.abs(Heng.floor(x,z)-Heng.crest)<.02,'level approach '+[x,z]);
+      if(z>=-275&&z<=-14)assert.equal(Heng.rideLane(x,z),side<0,'route scooters along west bank '+[x,z]);
     }
     const c=Heng.outlet(z);
     if(Heng.crossing(c,z))continue;

@@ -18,7 +18,7 @@ const Heng=(()=>{
     canal:[[120,-74],[128,-139],[172,-289],[237,-526],[266,-623],[332,-739]]
   };
   // Local game elevations. The weir crest is 7.75 m above the tailwater.
-  // The intake feeds a separate, higher canal with a road on each bank.
+  // The intake feeds a separate, higher canal with a west service lane and a branching east road.
   const lowerWater=-.27,upperWater=5.73,canalWater=5.744,feedWater=4.24;
   const crest=lowerWater+7.75,crossZ=survey.canalBridge[0][1],eastZ=survey.east[0][1],entryZ=crossZ+9,archZ=entryZ+16;
   // The river-side road curves behind a wooded bank before meeting
@@ -400,7 +400,10 @@ const Heng=(()=>{
   const rectDist=(x,z,x0,x1,z0,z1)=>max(0,max(x0-x,x-x1,z0-z,z-z1));
   const lakeRing=(x,z)=>abs(lakeD(x,z)-.975)*27;
   // ── Footpaths: one list feeds the chart, the ground-colour mask and props.
-  const eastRoad=survey.east.slice(4);
+  // OSM 563137254 diverges inland here. The south-east water edge is
+  // an inferred footway, not a duplicate of the marked through-road.
+  const eastRoad=survey.east.slice(4),forkZ=eastRoad[0][1];
+  const towWidth=2.36;
   const eastGrade=z=>crest+(6-crest)*blend((z+90)/70);
   const ENTRY=[[260,15],[175,20],[135,20],[114,20],[94,20],[73,20]];
   const HILL_LOOP=[[70.5,51],[76,53.5],[84,58],[94,61],[104,58],[109,50],[107,41],[100,35],[90,34],[82,39],[80,46],[86,50],[80,55],[74,62],[69,67]];
@@ -480,7 +483,10 @@ const Heng=(()=>{
     if(x>0&&z>=-68&&z<=23)d=min(d,abs(x-(bank(z)+4)));
     if(x>0&&z>=33&&z<=68)d=min(d,abs(x-(bank(z)+4)));
     if(z<20&&(!riding||z>16||z<roadStart))d=min(d,abs(canalEdge(x,z)-3.2));
-    if(z>=roadStart&&z<=16)d=min(d,min(abs(x-spine(z)),abs(x-outlet(z)-half(z)-5.5))-(riding?.85:2.9));
+    if(z>=roadStart&&z<=16){
+      d=min(d,abs(x-spine(z))-(riding?.85:2.9));
+      if(!riding||z<=forkZ)d=min(d,abs(x-outlet(z)-half(z)-5.5)-(riding?.85:2.9));
+    }
     if(crossing(x,z))d=-2.8;
     if(z>=20&&z<=34)d=min(d,segDist(x,z,72.7,24,68.2,34));
     if(z>60)d=min(d,lakeRing(x,z));
@@ -1231,7 +1237,7 @@ const Heng=(()=>{
     g.lineTo(px(-80),pz(25));g.fillStyle='#226374';g.fill();
     const cut=samples(bounds.z0,20,z=>[outlet(z)-half(z),z]).concat(samples(bounds.z0,20,z=>[outlet(z)+half(z),z]).reverse());
     g.beginPath();for(const [x,z] of cut)g.lineTo(px(x),pz(z));g.fillStyle='#255e69';g.fill();
-    for(const s of [-1,1])route(samples(bounds.z0,20,z=>[edgePath(s,z),z]));
+
     rect(37,66,20,33,'#2a7f84');
     const canal=[];
     for(let z=24;z<=bounds.z1;z+=1)canal.push([canalC(z)-canalW(z),z]);
@@ -1251,7 +1257,9 @@ const Heng=(()=>{
     // Bank walks, street, canal promenade, forebay path and the hill trail.
     route(farRoad);route(eastRim);route(EAST_LOW);route(STRIP);route(EAST_CANAL);route(FOREDECK);
     route(samples(bounds.z0,16,z=>[spine(z),z]));
-    route(samples(bounds.z0,16,z=>[outlet(z)+half(z)+5.5,z]));
+    const eastLane=z=>[outlet(z)+half(z)+5.5,z];
+    route(samples(bounds.z0,forkZ,eastLane));
+    line(samples(forkZ,16,eastLane),2.6,'#c4bb99');
     route([[50,-54],[50,-44],[spine(-44),-44]]);
     for(const [x,z] of courts)rect(x-6.5,x+6.5,z-4,z+4,'#d4b394');
     for(const [x,z] of eastHomes)rect(x-3.6,x+3.6,z-5.2,z+5.2,'#e4a18a');
@@ -1394,7 +1402,139 @@ const Heng=(()=>{
     [[96,-711],[111,-685],[140,-614],[121,-588],[spine(-591),-591]],
     [[79,-411],[spine(-413),-413]]
   ];
-  function landCover(season,obstacles){
+  // The three strips share one repeatable 14 m tile. Keep a dirt margin
+  // either side of a strip so the mip levels don't bleed onto the next one.
+  function paving(season){
+    const c=document.createElement('canvas'),w=matchMedia('(pointer:coarse)').matches?512:1024;
+    c.width=w;c.height=1024;
+    const g=c.getContext('2d'),pixels=g.createImageData(w,1024),data=pixels.data;
+    let seed=239567;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    // Fine aggregate, worn tyre tracks and darkening towards the gutter.
+    if(data instanceof Uint8ClampedArray){
+      const surface=Array.from({length:w},(_,i)=>{
+        const u=i/w,path=u>=.5,paver=u>=.79;
+        const r=abs(paver?(u-.895)/.105:path?(u-.645)/.145:(u-.25)/.25);
+        const change=path?0:7*cos(r*10)+4*sin(r*19);
+        return [path?(paver?143:162):107,change-28*blend((r-.68)/.32),
+          path?(paver?-13:-6):1,path?(paver?-27:-15):0];
+      });
+      for(let i=0,k=0;i<1024;i++)for(let x=0;x<w;x++){
+        const [base,shade,green,blue]=surface[x];
+        const v=base+shade+(rand()+rand()-1)*33+(rand()<.046?(rand()-.5)*98:0);
+        data[k++]=v;data[k++]=v+green;data[k++]=v+blue;data[k++]=255;
+      }
+      g.putImageData(pixels,0,0);
+    }
+    g.scale(w/1024,1);
+    function line(a,b,u,v,color,width){
+      g.beginPath();g.moveTo(a,b);g.lineTo(u,v);g.lineWidth=width;g.strokeStyle=color;g.stroke();
+    }
+    // Expansion joints, flagstones and small, branching cracks.
+    for(let i=0;i<8;i++){
+      line(512,i*128,809,i*128+1,'#3937317a',1.45);
+      line(512,i*128+2,809,i*128+3,'#eee4ce52',1.05);
+    }
+    for(let j=0;j<32;j++)for(let i=0;i<4;i++){
+      const x=809+i*54,y=j*32-16*(i%2);
+      g.fillStyle=j%3?'#28251d24':'#e5d2ad25';
+      g.fillRect(x+1,y+1,53,31);g.strokeStyle='#36261555';g.lineWidth=1;g.strokeRect(x,y,54,32);
+    }
+    for(let i=0;i<43;i++){
+      let x=rand()*802,y=rand()*1024;
+      for(let j=0;j<11;j++){
+        const u=x+rand()*10-3,v=y+rand()*8-3;
+        line(x,y,u,v,'#30292461',.38+rand()*.88);x=u;y=v;
+      }
+    }
+    const litter=[
+      ['#87713f','#66723b','#a78e50','#775437'],
+      ['#977640','#646b37','#b59b5d','#765439'],
+      ['#b95f28','#d89c3a','#915132','#d9af58'],
+      ['#775537','#826347','#ab8d68','#716044']
+    ][season];
+    function fallen(x,y,r){
+      g.save();g.translate(x,y);g.rotate(rand()*6.28);g.scale(r,r*(.32+rand()*.33));
+      for(let layer=0;layer<2;layer++){
+        const color=layer?litter[Math.floor(rand()*4)]:'#2823199e';
+        g.translate(layer?-.09:.09,layer?-.28:.28);
+        g.beginPath();g.moveTo(-1,0);g.quadraticCurveTo(-.16,-1.82,1,-.16);
+        g.quadraticCurveTo(.24,1.74,-1,0);g.fillStyle=color;g.fill();
+      }
+      line(-1.28,0,.79,-.13,'#e4bc789c',.125);
+      g.restore();
+    }
+    for(let i=0;i<[157,129,344,222][season];i++){
+      const [a,b]=[[15,497],[522,799],[821,1012]][i%3];
+      const x=rand()<.17?a+rand()*(b-a):(rand()<.5?a+rand()**2*67:b-rand()**2*67),y=rand()*1024;
+      for(let j=0;j<1+rand()*5;j++){
+        const u=x+rand()*32-16,v=y+rand()*44-22;
+        if(u>a-4&&u<b+4)fallen(u,v,3.3+rand()*6);
+      }
+    }
+    const t=new T.CanvasTexture(c);
+    t.wrapT=T.RepeatWrapping;t.anisotropy=4;
+    return t;
+  }
+  // All solids retain the same instanced opaque pass. World-space weathering
+  // continues across seams, while road markings follow local cross sections.
+  function finishBanks(material,tiles,cover,field,soil){
+    material.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{valleyCover:{value:cover},pavingMap:{value:tiles},gritMap:{value:field},vergeMap:{value:soil}});
+      const vars='varying vec3 vSite; varying vec3 vPave;\n';
+      shader.vertexShader=vars+'attribute float finish;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        vSite=(instanceMatrix*vec4(position,1.)).xyz;
+        float across=finish==4.?position.z:position.x;
+        float along=finish==4.?dot(vSite.xz,normalize(instanceMatrix[0].xz)):vSite.z;
+        if(finish==3.&&abs(instanceMatrix[2].z)<.01)along=vSite.x;
+        vPave=vec3(across,along/14.,finish);
+        if(finish>=6.)vPave.xy=position.zy;`);
+      shader.fragmentShader=vars+`uniform sampler2D valleyCover,pavingMap,gritMap,vergeMap;
+        `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        vec2 ground=vSite.xz;
+        float patches=texture2D(gritMap,ground*.0025).r;
+        float grit=texture2D(gritMap,(ground+vSite.y*vec2(.31,.94))*.071).r;
+        diffuseColor.rgb*=.84+.18*grit+.14*patches;
+        float kind=floor(vPave.z+.5);
+        // Keep fine detail in the shared opaque pass. Bark, wet concrete
+        // and recessed window frames use the existing instance coordinates.
+        if(kind==6.){
+          float grain=texture2D(gritMap,ground*.63+vSite.y*vec2(.003,.018)).r;
+          float root=smoothstep(-.32,-.07,vPave.y);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.052,.041),.36)
+            *(.36+.73*grain+.49*grit)*(.54+.46*root);
+        }else if(kind==7.){
+          float level=vSite.y-${feedWater.toFixed(2)};
+          float moss=1.-smoothstep(.02,.76,level-.32*grit-.28*patches);
+          float stain=texture2D(gritMap,vec2(ground.y*.053,level*.004)).r;
+          float edge=abs(fract(ground.y/4.2)-.5);
+          float seam=1.-smoothstep(.002,.006+fwidth(edge),edge);
+          diffuseColor.rgb*=mix(vec3(.99,.98,.94),vec3(.32,.48,.37),moss)
+            *(.72+.26*stain+.22*grit-.24*seam);
+        }else if(kind==8.){
+          float lintel=smoothstep(.39,.50,vPave.y);
+          diffuseColor.rgb*=.72+.30*grit-.36*lintel;
+        }else if(kind==9.){
+          float frame=max(abs(vPave.x),abs(vPave.y));
+          float bar=min(abs(vPave.y-.19),abs(vPave.x));
+          float trim=max(smoothstep(.445,.47,frame),1.-smoothstep(.009,.026,bar));
+          diffuseColor.rgb=mix(diffuseColor.rgb*(.64+.68*grit+.48*vPave.y),vec3(.32,.31,.26),trim);
+        }else if(kind>.5){
+          float u=kind==2.?.645+.266*vPave.x:kind==3.?.895+.189*vPave.x:.25+.467*vPave.x;
+          vec3 p=texture2D(pavingMap,vec2(u,vPave.y)).rgb;
+          vec4 canopy=texture2D(valleyCover,(ground*vec2(1.,-1.)+vec2(900.,360.))/1536.);
+          float shade=canopy.a*(1.-smoothstep(.19,.37,canopy.g));
+          float sun=1.-shade*(.72-.33*smoothstep(.41,.73,grit*.63+patches*.37));
+          if(kind<4.5)diffuseColor.rgb=p*p*.9;
+          else {
+            vec3 soil=texture2D(vergeMap,ground*.22).rgb;
+            diffuseColor.rgb*=.32+soil*1.26+.32*grit;
+          }
+          diffuseColor.rgb*=sun*(.71+.25*grit+.33*patches);
+        }`);
+    };
+  }
+  function landCover(season,obstacles,shrubShadows){
     const canvas=document.createElement('canvas');
     const n=matchMedia('(pointer:coarse)').matches?1024:1536;
     canvas.width=canvas.height=n;
@@ -1443,15 +1583,19 @@ const Heng=(()=>{
       g.fillStyle='#a09072';g.fillRect(x-9,z-6,18,13);
       line([[x-9,z+6],[x+9,z+6]],'#c6b490',2.3);
     }
+    for(const [x,z] of eastHomes){
+      g.fillStyle='#514e40b8';g.fillRect(x-4.2,z-5.6,9,12);
+    }
     // Bake dappled shade beneath outlying tree belts beyond the shadow map.
     const stain=document.createElement('canvas');stain.width=stain.height=32;
     const ctx=stain.getContext('2d'),fade=ctx.createRadialGradient(16,16,0,16,16,16);
     fade.addColorStop(0,'#182723c7');fade.addColorStop(.54,'#24392799');fade.addColorStop(1,'#26302200');
     ctx.fillStyle=fade;ctx.fillRect(0,0,32,32);
-    for(const o of obstacles)if(o.crown){
-      const r=o.crown*.81;
+    for(const o of obstacles)if(o.crown||o.bark){
+      const r=o.crown?o.crown*.83:max(2.4,(o.r-.037)*31);
       g.drawImage(stain,o.x-r*.75,o.z-r*.83,r*2,r*2);
     }
+    for(const [x,z,r] of shrubShadows)g.drawImage(stain,x-r,z-r,2*r,2*r);
     return new T.CanvasTexture(canvas);
   }
   // Use an independent sequence. Neither season nor graphics quality may
@@ -1466,8 +1610,13 @@ const Heng=(()=>{
     for(const o of obstacles)busy.add(key(o.x,o.z));
     const hedges=[0x6e943d,0x486923,0x99812f,0x898052];
     const crowns=[0x43653c,0x315735,0x506c28,0x748b40,0x55793e];
+    const shrubShadows=[];
     function hedge(x,y,z,h,tint=hedges[season]){
       const a=rand()*PI;
+      if(y>0&&x>0&&z<16&&z> -675){
+        if(eastHomes.some(([u,v])=>abs(z-v)<1.25&&x<u&&x>u-15))return;
+        shrubShadows.push([x,z,max(1.45,h*1.24)]);
+      }
       for(let i=0;i<3;i++)add('spray',x,y+h*.42,z,h*1.85,h*1.36,1,tint,a+i*PI/3,i*.54-.25);
     }
     function sapling(x,z,h,style=0){
@@ -1561,6 +1710,21 @@ const Heng=(()=>{
       if(x> -658&&sin(.056*x+.029*z)<.32)continue;
       sapling(x,z,6+rand()*10);
     }
+    // Match the wooded slope in the aerial reference. A nearly closed
+    // canopy on the hill side, broken lines by the cottages and occasional
+    // gaps towards the water. Reserve the actual road and both bridgeheads.
+    for(let k=0;k<1850;k++){
+      const z=-674+rand()*729,ridge=xAt(survey.east,z),x=ridge+7+rand()*(405-ridge-7);
+      if(sin(z*.047+x*.039)+cos(z*.092-x*.017)<-1.5)continue;
+      sapling(x,z,11+rand()*10);
+    }
+    for(let k=0;k<520;k++){
+      const z=-295+rand()*291,a=outlet(z)+half(z)+18,b=xAt(eastRoad,z)-9;
+      if(a>=b)continue;
+      const x=a+rand()*(b-a);
+      if(x>164&&z>-133&&z<-25&&sin(x*.14-z*.083)<-.32)continue;
+      sapling(x,z,8+rand()*9);
+    }
     // A two-card forest silhouette beyond the playing area, without trunks.
     const distant=(x,z)=>{
       const y=floor(x,z),h=15+rand()*22;
@@ -1577,6 +1741,43 @@ const Heng=(()=>{
         const z=301+j*53+jitter(23);
         if((x<riverLeft(z)-18||x>riverRight(z)+16)&&abs(x-canalC(z))>23)distant(x,z);
       }
+    }
+    // Tree cover follows the two different banks. The narrow green strip
+    // by the footway has low groundcover, preserving a sightline over it.
+    // Place this after all other trees to keep existing perches stable.
+    const reserved=obstacles.slice();
+    const belt=(x,z,h)=>{
+      if(!dry(x,z,1.4)||plan.stations.some(p=>(p.x-x)**2+(p.z-z)**2<47))return;
+      if(busy.has(key(x,z))||reserved.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+1.95)**2))return;
+      if(road(x,z,true)<3.6||crossing(x,z))return;
+      const y=floor(x,z);
+      busy.add(key(x,z));
+      level(y);tree(x,z,h,crowns[Math.floor(rand()*crowns.length)],'woods');level(0);
+    };
+    for(let z=-673;z< -9;z+=3.8+rand()*3.2){
+      if(abs(z-eastZ)<12||abs(z-archZ)<8)continue;
+      const x=outlet(z)+half(z),h=9+rand()*6;
+      if(z< -93||cos(z*.27)>.3)belt(x+(z<forkZ?14:8.7)+jitter(1),z,h);
+      if(z< -157){
+        const u=spine(z)-7.6+jitter(1.1);
+        if(sin(z*.092)>.02)belt(u,z,h);
+        belt(u-3.5-rand()*5,z+1,h*.85);
+      }
+    }
+    for(let z=-296;z< -5;z+=1.18+rand()*1.7){
+      const x=outlet(z)+half(z);
+      if(sin(z*.13)+.65*cos(z*.37)>-.14){
+        const h=.42+rand()*.64;
+        hedge(x+1.94+jitter(.52),crest+.01,z,h);
+        hedge(x+2.95+jitter(.34),crest+.01,z-.31,h*.65);
+      }
+      if(z< -106||sin(z*.44)>.35)hedge(x+8.65+jitter(.42),crest-.07,z,.8+rand()*1.25);
+    }
+    for(const z of [-147,-139,-127,-115,-109,-101,-95,-89])belt(spine(z)-5.8,z,8.2+rand()*3.2);
+    for(let z=-663;z< -79;z+=1.2+rand()*2.6){
+      if(abs(z-archZ)<6||abs(z-eastZ)<10)continue;
+      const x=spine(z)-5.01-jitter(.67);
+      if(sin(z*.07)+sin(z*.4)>.05)hedge(x,floor(x,z),z,1+rand()*1.6);
     }
     // Garden shrubs and boundary hedges sit back from the central lanes.
     for(const [x,z] of hamlets)for(const s of [-1,1])for(const t of [-1,1]){
@@ -1600,6 +1801,7 @@ const Heng=(()=>{
       }
     }
     level(0);
+    return shrubShadows;
   }
   function furnish({box,add,post,lodge,tree,shelter,sign,obstacles,rand,random,level,season}){
     const brick=0xa6452b,stone=0xbeb8a6,trim=0xe2cc9d,iron=0x35454a,tile=0x344047,gold=0xd2a94e;
@@ -1609,8 +1811,8 @@ const Heng=(()=>{
     // recessed stairs and window bays. Reuse the village instancing batches.
     for(const [x,z,levels] of eastHomes){
       level(crest);
-      const h=levels*2.95,roof=levels===4?0x4c667a:0x953f34;
-      box(x,h/2-.32,z,6.7,h+.64,10.5,0xf2e9d5);
+      const h=levels*2.95,roof=levels===4?0x505e66:sin(z)>.12?0x814c3e:0x734037;
+      add('plaster',x,h/2-.32,z,6.7,h+.64,10.5,sin(x)>.27?0xcac8ba:0xd8d3c0);
       box(x,.25,z,6.85,.5,10.6,0x99978d);
       for(const side of [-1,1]){
         box(x+side*1.85,h+.48,z,3.91,.22,11.25,roof,0,0,-side*.29);
@@ -1618,7 +1820,8 @@ const Heng=(()=>{
           const y=1.59+i*2.95;
           for(let j=-2;j<=2;j++){
             const u=x+3.37*side,v=z+j*2.03;
-            box(u,y,v,.09,1.55,1.31,j===0?0x344856:0x486278);
+            if(!i&&!j&&side<0)continue; // doorway
+            add('pane',u,y,v,.09,1.55,1.31,j===0?0x34434d:sin(v+y)>.19?0x475563:0x59666a);
             box(u+side*.065,y,v,.065,1.58,.077,0xe7dfc9);
             if(j&&side===-1)box(u-.22,y-.84,v,.6,.11,1.62,0xd0c5ac);
           }
@@ -1628,8 +1831,11 @@ const Heng=(()=>{
         for(let j=-1;j<=1;j++)obstacles.push({x:x+j*1.31,z:z+side*4.64,r:.8});
       }
       box(x,h+1.08,z,.34,.24,11.48,roof);
-      box(x-3.49,1.22,z,.38,2.44,1.64,0x3a4948);
+      add('pane',x-3.49,1.22,z,.38,2.44,1.64,0x3a4948);
       box(x-3.92,2.54,z,1.44,.13,2.36,roof);
+      const door=x-3.67,entry=outlet(z)+half(z)+5.5;
+      add('pavers',(entry+door)*.5,-.034,z,1.38,.12,door-entry,0x968b77,PI/2);
+      box(door-.31,.067,z,.66,.13,1.91,0x989386);
     }
     // Three low walk-ups. The stairwell, open balconies and blue window
     // frames face the courtyard. Leave a path between homes and the hedge.
@@ -1847,7 +2053,7 @@ const Heng=(()=>{
     // Keep each cross section perpendicular to Z so adjacent strips
     // share ends around the bend, even on the inside of the curve.
     {
-      const stone=0xbbb6a3,cap=0xeae5d1,asphalt=0x626a6c,brickPath=0xb67e5f;
+      const stone=0x958e7e,cap=0xbab5a5,asphalt=0x656665,brickPath=0x948474;
       const along=(fn,z0,z1,y,w,h,color)=>{
         const a=fn(z0),b=fn(z1);
         box((a+b)/2,y,(z0+z1)/2,w,h,z1-z0,color,0,0,0,b-a);
@@ -1857,26 +2063,35 @@ const Heng=(()=>{
         const verge=z=>bankX(side,z),lane=z=>verge(z)+side*5.5;
         for(let i=1;i<bend.length;i++){
           const z0=bend[i-1][0],z1=bend[i][0];
-          const strip=(dx,y,w,h,c)=>along(z=>lane(z)+dx,z0,z1,crest+y,w,h,c);
-          strip(0,-.024,4.64,.096,asphalt);
-          for(const k of [-1,1]){
-            strip(k*2.17,.03,.095,.018,cap);
-            strip(k*3.16,-.018,1.69,.135,brickPath);
-            strip(k*2.36,.054,.15,.066,stone);
+          const foot=side===1&&z0>=forkZ;
+          const strip=(type,dx,y,w,h,c)=>add(type,(lane(z0)+lane(z1))/2+dx,crest+y,(z0+z1)/2,
+            w,h,z1-z0,c,0,0,0,lane(z1)-lane(z0));
+          if(foot){
+            strip('walk',0,-.038,towWidth,.14,0xb3aa94);
+            // Grassed bank between the towpath and the concrete coping.
+            strip('verge',-2.89,-.05,3.42,.125,0x6b7446);
+            for(const k of [-1,1])strip('beam',k*1.18,.025,.083,.065,0x8b8878);
+          }else{
+            strip('lane',0,-.024,4.64,.096,asphalt);
+            for(const k of [-1,1]){
+              strip('pavers',k*3.16,-.018,1.69,.135,brickPath);
+              strip('beam',k*2.36,.043,.15,.05,stone);
+            }
           }
           // Two sloping revetments and a narrow, continuous feeding ledge.
           // Offset each slab by its half-thickness along its local normal.
           const slab=(u,v,c)=>{
             const a=slopeY(u),b=slopeY(v),angle=Math.atan2(side*(a-b),v-u);
             const x=(verge(z0)+verge(z1)-side*(u+v))/2;
-            box(x+.08*sin(angle),(a+b)/2-.08*cos(angle),(z0+z1)/2,
+            add('revetment',x+.08*sin(angle),(a+b)/2-.08*cos(angle),(z0+z1)/2,
               hypot(v-u,a-b)+.015,.16,z1-z0,c,0,0,angle,verge(z1)-verge(z0));
           };
-          slab(0,1.55,i%2?0xb2aa97:0xb7b09f);
-          slab(1.55,2.7,0xcabf9d);
-          slab(2.7,3.4,0x978f7b);
+          slab(0,1.55,i%2?0x989589:0x969485);
+          slab(1.55,2.7,0x8c8c79);
+          slab(2.7,3.4,0x706f5e);
           slab(3.4,run+.13,0x69755d);
-          along(z=>verge(z)+side*1.08,z0,z1,crest-.06,2.98,.15,stone);
+          const width=foot?1.43:2.98;
+          along(z=>verge(z)+side*(width/2-.41),z0,z1,crest-.07,width,.15,stone);
         }
         // Tufts in the expansion joints, outside the birds' hopping lane.
         for(let i=0;i<43;i++){
@@ -1885,9 +2100,9 @@ const Heng=(()=>{
             i%2?0x82944c:0x697638,0,k*.35);
           add('petal',x-side*.18,shelf+.02,z+.3,.095,.044,.13,0x8e876d,i);
         }
-        for(let z=roadStart;z<15;z+=z< -155?8:5){
-          if(abs(z-crossZ)>4)along(lane,z,z+1.8,crest+.034,.10,.016,0xf2d78f);
-        }
+        // Only the public road north of the fork has a centre line.
+        if(side===1)for(let z=eastZ+6;z<forkZ-2;z+=7)
+          along(lane,z,z+1.8,crest+.034,.10,.016,0xc2b490);
         const join=side<0?crossZ:eastZ;
         const rails=[join-9,join+9,...bend.slice(0,-1).map(p=>p[0]),15.7].sort((a,b)=>a-b);
         for(let i=1;i<rails.length;i++){
@@ -1910,7 +2125,7 @@ const Heng=(()=>{
         const beam=(t,h,d,w,a,r,color)=>box(x+t*c-d*s,crest+h,z+t*s+d*c,w,a,r,color,yaw);
         const mid=len/2;
         beam(mid,-.31,0,len+.7,.71,6.5,bridge?stone:brickPath);
-        beam(mid,.045,0,len+.54,.056,5.44,asphalt);
+        add('road',x+mid*c,crest+.045,z+mid*s,len+.54,.056,5.44,asphalt,yaw);
         for(const side of [-1,1]){
           beam(mid,.08,side*2.48,len,.014,.1,cap);
           if(!bridge)continue;
@@ -1920,7 +2135,7 @@ const Heng=(()=>{
           const posts=Math.ceil((len-14)/4.5);
           for(let k=0;k<=posts;k++)beam(7+k*(len-14)/posts,.58,side*3.14,.14,1,.14,iron);
         }
-        for(let t=2;t<len-1;t+=6)beam(t,.08,0,2,.015,.12,0xf3d788);
+        for(let t=2;t<len-1;t+=6)beam(t,.08,0,2,.015,.12,0xc9b986);
         if(!bridge)return;
         const bays=Math.ceil(len/29);
         for(let i=1;i<bays;i++){
@@ -1942,7 +2157,7 @@ const Heng=(()=>{
           for(let j=0;j<n;j++){
             const t=len*(j+.5)/n,u=x+t*c,v=z+t*s,l=len/n;
             const h=height(v-l*s/2),k=height(v+l*s/2);
-            box(u,(h+k)/2-.105,v,l+.41,.32,5.6,asphalt,yaw,0,Math.atan2(k-h,l));
+            add('road',u,(h+k)/2-.105,v,l+.41,.32,5.6,asphalt,yaw,0,Math.atan2(k-h,l));
             box(u,(h+k)/2+.066,v,2.3,.025,.1,cap,yaw,0,Math.atan2(k-h,l));
           }
         }
@@ -2407,7 +2622,7 @@ const Heng=(()=>{
     for(const [x,z] of newHouses){level(floor(x,z));lodge(x,z,rand(6.6,9),random()<.5?0xfff6dc:0xe6dec9)}
     level(0);
     // Museum and lakeside vegetation.
-    for(const [x,z,h,c] of [[39.5,-128,8.6,0x7d984c],[78,-132,8.4,0x6f8d49],[84,-120,7.8,0x8aa653],[80,-142,8.2,0x6f8d49],[42,-142,8.4,0x7d984c],
+    for(const [x,z,h,c] of [[39.5,-128,8.6,0x7d984c],[78,-132,8.4,0x6f8d49],[81.1,-120,7.8,0x8aa653],[80,-142,8.2,0x6f8d49],[42,-142,8.4,0x7d984c],
       [14,138,7.6,0x7d984c],[28,140,8.2,0x94a45a],[33,132,7.4,0x7d984c]]){
       level(floor(x,z));tree(x,z,h,c);
     }
@@ -2494,7 +2709,7 @@ const Heng=(()=>{
     level(0);
     for(const [x,y,z] of lakeRocks.concat(bayRocks,plazaRocks,rimRocks))
       rock(x,y,z,.72+random()*.45,.48+random()*.26,.6+random()*.3,random()*6);
-    countryside({box,add,tree,obstacles,level},season);
+    return countryside({box,add,tree,obstacles,level},season);
   }
   // 清源楼. One static mesh including tiled roofs, turned eaves, recessed
   // galleries and their shaded soffits. Local +Z faces the viewer.
@@ -2580,9 +2795,9 @@ const Heng=(()=>{
     };
     // Spring haze, clear summer, amber autumn and cool winter air.
     const [air,skyTint,earth,light,alt,grass]=[
-      [0xc5d3c5,0xebf5ff,0xbeb691,0xffebc6,.69,0x9eb960],
-      [0xbed2cd,0xe2f1ff,0xb4ab83,0xffedc8,.86,0x91a958],
-      [0xdbcbb0,0xf0f3ff,0xbc9e7f,0xffdb9e,.54,0xb6a561],
+      [0xc5d3c5,0xebf5ff,0xbeb691,0xffebc6,.69,0x90aa6c],
+      [0xbed2cd,0xe2f1ff,0xb4ab83,0xffedc8,.86,0x829964],
+      [0xdbcbb0,0xf0f3ff,0xbc9e7f,0xffdb9e,.54,0xa49b6c],
       [0xcbd9e1,0xe2efff,0xb6b5b0,0xffe3ba,.42,0xaaa68c]
     ][season];
     scene.fog=new T.FogExp2(air,season===3?.0038:.00255);
@@ -2684,8 +2899,10 @@ const Heng=(()=>{
       if(z<16&&z>-68&&abs(abs(x)-bankRadius(x,z)-4)<2.2)
         return new T.Color(x<0?0xbbb7a7:wd<3.6?0xae6750:0x838884);
       if(x>41&&x<54&&z>=-57&&z<=-29)return new T.Color(0xbfb49c);
-      if(z<16&&abs(canalEdge(x,z)-3.2)<1.8)return new T.Color(0xccc4ad);
-      const d=road(x,z),out=new T.Color(grass).lerp(new T.Color(0xf5d193),max(0,min(1,2.25-d)));
+      if(z<16&&abs(canalEdge(x,z)-3.2)<1.8)
+        return new T.Color(x>outlet(z)&&z>=forkZ?0x66714e:0x948d7a);
+      const d=road(x,z),path=x>outlet(z)&&z>=forkZ&&z<15&&canalEdge(x,z)<10;
+      const out=new T.Color(grass).lerp(new T.Color(0xc3a27a),path?0:max(0,min(1,2.25-d)));
       const hh=hillH(x,z);
       if(x>282||z>275||x< -676)
         out.lerp(new T.Color(0x456445),.75*blend((upland(x,z)+2)/17));
@@ -2809,18 +3026,24 @@ const Heng=(()=>{
         if(i<n){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
       }
       g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      for(let i=0;i<=n;i++)uv.push(0,0,1,0);
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
       g.setIndex(idx);g.computeVertexNormals();
       const mat=new T.ShaderMaterial({uniforms:{t:time,field:{value:field}},side:T.DoubleSide,
-        vertexShader:`varying vec3 p;void main(){vec4 a=modelMatrix*vec4(position,1.);p=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}`,
-        fragmentShader:`uniform float t;varying vec3 p;
+        vertexShader:`varying vec3 p;varying float bankUV;void main(){vec4 a=modelMatrix*vec4(position,1.);p=a.xyz;bankUV=uv.x;gl_Position=projectionMatrix*viewMatrix*a;}`,
+        fragmentShader:`uniform float t;varying vec3 p;varying float bankUV;
           ${rippleGLSL}
           void main(){
             vec3 v=normalize(cameraPosition-p);
             float ripple=noise(vec2(p.x*1.7,p.z*.95+t*1.15))+noise(vec2(p.x*3.1+t*.35,p.z*2.8-t*.5))*.5;
             float streak=noise(vec2(p.x*7.2,p.z*.5+t*1.9));
             float fres=pow(1.-abs(v.y),2.2);
-            vec3 col=mix(vec3(.074,.147,.114),vec3(.455,.58,.51),fres*.85);
-            col+=vec3(.86,.93,.72)*smoothstep(.92,1.42,ripple)*(.10+.36*streak);
+            float edge=1.-smoothstep(0.,.19,min(bankUV,1.-bankUV));
+            float bands=noise(p.xz*.16+vec2(.0,t*.07));
+            float sky=clamp(fres*.76+.14*(ripple-.51)+bands*.14,0.,1.);
+            vec3 col=mix(vec3(.052,.099,.085),vec3(.40,.495,.51),sky);
+            col=mix(col,vec3(.04,.067,.043),edge*(.29+.53*bands));
+            col+=vec3(.86,.93,.72)*smoothstep(.92,1.42,ripple)*(.06+.23*streak);
             col+=vec3(.95,.99,.9)*smoothstep(.74,.95,streak)*.10;
             if(p.z>2.&&p.z<17.){
               float dist=min(abs(p.z-3.65),abs(p.z-10.05));
@@ -2828,7 +3051,8 @@ const Heng=(()=>{
               float rapids=max(smoothstep(12.,17.,p.z),1.-smoothstep(.03,.67,dist));
               col=mix(col,vec3(.81,.87,.8),rapids*smoothstep(.48,1.26,current+.43*streak)*.72);
             }
-            col=mix(col,vec3(.095,.25,.19),smoothstep(64.,260.,length(cameraPosition-p)));
+            float farBank=smoothstep(64.,420.,length(cameraPosition-p));
+            col=mix(col,vec3(.135,.207,.202)+.07*bands,farBank*.6);
             gl_FragColor=vec4(col,1.);
             #include <colorspace_fragment>
           }`});
@@ -2916,15 +3140,17 @@ const Heng=(()=>{
     })();
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6]).catch(()=>{}),0);
     const town=Lowlands.build(scene,7,obstacles,occluders,images,season);
-    const cover=landCover(season,obstacles);
-    textures.push(cover);
-    // One extra sample on soil, no per-plot material or transparent overlay.
+    const cover=landCover(season,obstacles,town.shrubShadows);
+    const tiles=paving(season);
+    textures.push(cover,tiles);
+    finishBanks(town.basic,tiles,cover,field,soil);
+    // Share the baked understorey with the roads and shoulders.
     groundMat.onBeforeCompile=shader=>{
       shader.uniforms.valleyCover={value:cover};
       shader.fragmentShader='uniform sampler2D valleyCover;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
         vec2 parcelUV=(vMapUv*vec2(278./29.,336./35.)+vec2(900.,360.))/1536.;
         vec4 parcel=texture2D(valleyCover,parcelUV);
-        vec3 surface=diffuseColor.rgb*parcel.rgb*1.68+parcel.rgb*parcel.rgb*.32;
+        vec3 surface=diffuseColor.rgb*parcel.rgb*1.54+parcel.rgb*parcel.rgb*.29;
         diffuseColor.rgb=mix(diffuseColor.rgb,surface,parcel.a);`);
     };
     return {obstacles,occluders,lakeLife,apron,setSplats:()=>0,

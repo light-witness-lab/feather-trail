@@ -319,7 +319,13 @@ const Lowlands=(()=>{
     const obj=new T.Object3D(),up=new V(0,1,0);
     const batches={},assets=[];
     let base=0;
+    // Codes shared with Heng.finishBanks. Stems use the same bark as
+    // distant trunks but keep their original tapered pole geometry.
+    const finishes={lane:1,walk:2,pavers:3,road:4,verge:5,trunk:6,stem:6,
+      revetment:7,plaster:8,pane:9};
     function add(kind,x,y,z,w,h,d,c,ry=0,rx=0,rz=0,dx=0){
+      const finish=id===7&&finishes[kind]||0;
+      if(finish)kind=kind==='stem'?'pole':'beam';
       obj.position.set(x,y+base,z);obj.scale.set(w,h,d);
       if(ry?.isQuaternion)obj.quaternion.copy(ry);
       else obj.rotation.set(rx,ry,rz,'YXZ');
@@ -332,7 +338,7 @@ const Lowlands=(()=>{
       }
       // Offset the two Z ends of a unit box by ±dx/2 for joined road bends.
       if(dx)obj.matrix.elements[8]+=dx;
-      (batches[kind]??=[]).push([obj.matrix.clone(),new T.Color(c)]);
+      (batches[kind]??=[]).push([obj.matrix.clone(),new T.Color(c),finish]);
     }
     const box=(...a)=>add('beam',...a);
     function stick(a,b,r,c=wood,kind="pole"){
@@ -463,7 +469,7 @@ const Lowlands=(()=>{
       // Use crossed seasonal crowns for the extended riparian belts.
       if(grove==='woods'||grove==='orchard'){
         const orchard=grove==='orchard',w=h*(orchard?1.01:.94);
-        box(x,h*.23,z,r*1.5,h*.91,r*1.5,0x5a4029);
+        add(id===7?'trunk':'beam',x,h*.23,z,r*1.5,h*.91,r*1.5,0x5a4029);
         obstacles.push({x,z,r,crown:w});
         // Three intersecting crowns, including a high-angle card visible
         // from the pagoda and hill. No per-frame billboard rotations.
@@ -475,7 +481,7 @@ const Lowlands=(()=>{
         return;
       }
       if(grove){
-        box(x,h*.31,z,r*1.6,h*.65,r*1.6,0x5a3927);
+        add(id===7?'trunk':'beam',x,h*.31,z,r*1.6,h*.65,r*1.6,0x5a3927);
         obstacles.push({x,z,r,crown:h*.73});
         for(let j=0;j<3;j++){
           const a=x+2.1*j;
@@ -484,7 +490,7 @@ const Lowlands=(()=>{
         return;
       }
       const foot=new V(x,-.06,z),fork=new V(x+.22,h*.43,z-.19);
-      stick(foot,fork,r,0x5a3927);obstacles.push({x,z,r,bark:[x+.14,h*.28+base,z-.12,r*.92]});
+      stick(foot,fork,r,0x5a3927,id===7?'stem':'pole');obstacles.push({x,z,r,bark:[x+.14,h*.28+base,z-.12,r*.92]});
       for(let j=0;j<7;j++){
         const a=j*2.4+x,k=h*(j===0?.04:.19+.13*sin(a*1.3));
         const tip=new V(x+k*cos(a),h*(j===0?1:.67+.22*cos(a)),z+k*sin(a));
@@ -494,7 +500,8 @@ const Lowlands=(()=>{
       }
     }
     const color=x=>lake?(x<-20?0xe6571b:x>32?0xf39725:0xffcc2e):0x9eaa43;
-    if(id===7)Heng.furnish({box,add,season,post,lodge,tree,shelter,sign,obstacles,rand,random,level:y=>base=y});
+    let shrubShadows;
+    if(id===7)shrubShadows=Heng.furnish({box,add,season,post,lodge,tree,shelter,sign,obstacles,rand,random,level:y=>base=y});
     else if(lake){
       for(const [x,y,z] of Trail.lakeBranches){
         const s=x>0?1:-1;
@@ -757,6 +764,23 @@ const Lowlands=(()=>{
     const kinds={beam:new T.BoxGeometry(),pole:new T.CylinderGeometry(.82,1,1,id===7&&touch?6:9),
       spray:new T.PlaneGeometry(),shade:new T.PlaneGeometry(),pad:new T.CylinderGeometry(1,1,1,9),
       petal:new T.IcosahedronGeometry(1),grass:new T.ConeGeometry(1,1,4)};
+    // Six-sided post caps are flat. Fan each from a rim vertex rather
+    // than the centre, preserving both closed faces with four fewer triangles.
+    if(id===7&&touch){
+      const g=kinds.pole,ix=g.index.array;
+      const [wall,top,bottom]=g.groups;
+      const indices=Array.from(ix.subarray(0,wall.count));
+      for(const cap of [top,bottom]){
+        const rim=ix[cap.start+(cap===top?0:1)];
+        cap.start=indices.length;
+        for(let i=1;i<g.parameters.radialSegments-1;i++){
+          if(cap===top)indices.push(rim,rim+i,rim+i+1);
+          else indices.push(rim,rim+i+1,rim+i);
+        }
+        cap.count=indices.length-cap.start;
+      }
+      g.setIndex(indices);
+    }
     const cells=[];
     for(const [kind,list] of Object.entries(batches)){
       const solid=kind==='beam'||kind==='pole',groups=new Map();
@@ -781,7 +805,15 @@ const Lowlands=(()=>{
         groups.get(k).push(item);
       }
       for(const items of groups.values()){
-        const mesh=new T.InstancedMesh(kinds[kind],kind==='spray'?leaf:kind==='shade'?shadowMat:basic,items.length);
+        const material=kind==='spray'?leaf:kind==='shade'?shadowMat:basic;
+        let shape=kinds[kind];
+        // Keep the pavement in the existing solid batches. Each cell has
+        // its own one-byte finish per instance; other parks share shapes.
+        if(id===7&&material===basic){
+          shape=shape.clone();
+          shape.setAttribute('finish',new T.InstancedBufferAttribute(Uint8Array.from(items,o=>o[2]),1));
+        }
+        const mesh=new T.InstancedMesh(shape,material,items.length);
         items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
         mesh.receiveShadow=kind!=='shade';
         if(solid){
@@ -819,7 +851,7 @@ const Lowlands=(()=>{
       ],
       posts:Trail.perches(2).filter(([x,y,z])=>y>.65&&Trail.lake2D(x,z)<.97),shoals:[[-16,W-.025,120],[22,W-.025,150]]
     }):null;
-    return {tick(camera,time,reduce){
+    return {basic,shrubShadows,tick(camera,time,reduce){
       const reach=id===7?touch?93:168:touch?44:61;
       for(const m of cells)m.visible=m.boundingSphere.center.distanceTo(camera.position)<reach+m.boundingSphere.radius;
       if(fields)fields(camera,time||0,reduce);
