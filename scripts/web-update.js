@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山新增东西眺台和北麓步阶，修通山顶广场与桃花岛湖径。','姥山岛月亮亭移至渔村旁，补建临湖亭台、游客中心和旧酒店三座内院。','加快进岛加载，优化举镜对焦。手机设置新增「检测高刷」，预览调整不影响原片。'];
+  const notes=['姥山岛旧酒店可以进去了。沿弧形车道走上门廊，穿过废弃大堂，沿楼梯下到内院。','月亮亭移到渔村旁，新增临湖亭台和游客中心。','大蜀山新增东、西眺台，北麓步阶连通了。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
